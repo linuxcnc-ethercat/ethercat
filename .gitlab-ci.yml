@@ -18,6 +18,8 @@ pre-commit:
 
     variables:
       PRE_COMMIT_HOME: "${CI_PROJECT_DIR}/.cache/pre-commit"
+      # Link check depends on external connectivity and fails sporadically.
+      SKIP: markdown-link-check
 
     cache:
       key:

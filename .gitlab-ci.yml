@@ -18,9 +18,10 @@ pre-commit:
 
     variables:
       PRE_COMMIT_HOME: "${CI_PROJECT_DIR}/.cache/pre-commit"
-      # run in the 'commands' and 'build' jobs, the pre-commit image has no
-      # compiler
-      SKIP: cli-tool-test,fake-lib-test
+      # Run in the 'commands' and 'build' jobs, the pre-commit image has no
+      # compiler. The link check depends on external connectivity and fails
+      # sporadically.
+      SKIP: cli-tool-test,fake-lib-test,markdown-link-check
 
     cache:
       key:

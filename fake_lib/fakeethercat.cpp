@@ -85,18 +85,21 @@ map2Json(std::ostream &out, const Map &map, Func &&print_func, int indent = 0)
  * Pdo
  ****************************************************************************/
 
-size_t pdo::sizeInBytes() const
+size_t pdo::sizeInBits() const
 {
     size_t ans = 0;
     for (const auto &entry : entries) {
         ans += entry.bit_length;
     }
-    return (ans + 7) / 8;
+    return ans;
 }
 
-Offset pdo::findEntry(uint16_t idx, uint8_t subindex) const
+Offset pdo::findEntry(
+        uint16_t idx,
+        uint8_t subindex,
+        size_t pdo_bit_offset) const
 {
-    size_t offset_bits = 0;
+    size_t offset_bits = pdo_bit_offset;
     for (const auto &entry : entries) {
         if (entry.index == idx && entry.subindex == subindex) {
             return Offset(offset_bits / 8, offset_bits % 8);
@@ -106,9 +109,12 @@ Offset pdo::findEntry(uint16_t idx, uint8_t subindex) const
     return NotFound;
 }
 
-Offset pdo::findEntryByPos(unsigned int entry_pos) const
+Offset pdo::findEntryByPos(
+        unsigned int entry_pos,
+        size_t pdo_bit_offset
+        ) const
 {
-    size_t offset_bits = 0;
+    size_t offset_bits = pdo_bit_offset;
     unsigned int pos {0};
     for (const auto &entry : entries) {
         if (pos == entry_pos) {
@@ -118,6 +124,24 @@ Offset pdo::findEntryByPos(unsigned int entry_pos) const
         pos++;
     }
     return NotFound;
+}
+
+/*****************************************************************************
+ * Sync manager
+ ****************************************************************************/
+
+size_t syncManager::sizeInBytes() const
+{
+    return (pdoBitOffset(pdos.size()) + 7) / 8;
+}
+
+size_t syncManager::pdoBitOffset(size_t pdo_pos) const
+{
+    size_t ans = 0;
+    for (size_t i = 0; i < pdo_pos && i < pdos.size(); ++i) {
+        ans += pdos[i].second.sizeInBits();
+    }
+    return ans;
 }
 
 /*****************************************************************************
@@ -779,19 +803,20 @@ int ecrt_slave_config_reg_pdo_entry(
 )
 {
     for (const auto &sync_it : sc->sync_managers) {
-        for (const auto &assigned_pdo : sync_it.second.pdos) {
-            const auto pdo_index = assigned_pdo.first;
-            const auto &pdo = assigned_pdo.second;
-            const auto offset =
-                    pdo.findEntry(entry_index, entry_subindex);
+        const auto &pdos = sync_it.second.pdos;
+        for (size_t pdo_pos = 0; pdo_pos < pdos.size(); ++pdo_pos) {
+            const auto &pdo = pdos[pdo_pos].second;
+            const auto offset = pdo.findEntry(
+                    entry_index,
+                    entry_subindex,
+                    sync_it.second.pdoBitOffset(pdo_pos));
             if (offset != NotFound) {
                 if (!bit_position && offset.bits) {
                     std::cerr << "Pdo Entry is not byte aligned"
                               << " but bit offset is ignored!\n";
                     return -1;
                 }
-                const auto domain_offset =
-                        domain->map(*sc, sync_it.first, pdo_index);
+                const auto domain_offset = domain->map(*sc, sync_it.first);
                 if (domain_offset != -1) {
                     if (bit_position) {
                         *bit_position = offset.bits;
@@ -826,10 +851,9 @@ int ecrt_slave_config_reg_pdo_entry_pos(
         return -1;
     }
 
-    const auto &assigned_pdo = syncIt->second.pdos[pdo_pos];
-    const auto pdo_index = assigned_pdo.first;
-    const auto &pdo = assigned_pdo.second;
-    const auto offset = pdo.findEntryByPos(entry_pos);
+    const auto &pdo = syncIt->second.pdos[pdo_pos].second;
+    const auto offset = pdo.findEntryByPos(
+            entry_pos, syncIt->second.pdoBitOffset(pdo_pos));
     if (offset == NotFound) {
         return -1;
     }
@@ -840,7 +864,7 @@ int ecrt_slave_config_reg_pdo_entry_pos(
         return -1;
     }
 
-    const auto domain_offset = domain->map(*sc, sync_index, pdo_index);
+    const auto domain_offset = domain->map(*sc, sync_index);
     if (domain_offset == -1) {
         return -1;
     }
@@ -1171,6 +1195,15 @@ int ec_domain::activate()
 {
     std::unordered_set<uint32_t> slaves;
 
+    // Allocate the RtIPC buffers before registering, since RtIPC keeps
+    // pointers into them.
+    size_t rt_size = 0;
+    for (auto &pdo : mapped_pdos) {
+        pdo.rt_offset = rt_size;
+        rt_size += pdo.sizeInBytes();
+    }
+    rt_data.assign(rt_size, 0);
+
     connected.resize(mapped_pdos.size());
     size_t idx = 0;
     for (const auto &pdo : mapped_pdos) {
@@ -1195,8 +1228,8 @@ int ec_domain::activate()
                         rt_group,
                         buf,
                         rtipc_uint8_T,
-                        data.data() + pdo.offset,
-                        pdo.size_bytes);
+                        rt_data.data() + pdo.rt_offset,
+                        pdo.sizeInBytes());
                 std::cerr << "Registering " << buf << " as Output\n";
                 break;
             case EC_DIR_INPUT:
@@ -1204,8 +1237,8 @@ int ec_domain::activate()
                         rt_group,
                         buf,
                         rtipc_uint8_T,
-                        data.data() + pdo.offset,
-                        pdo.size_bytes,
+                        rt_data.data() + pdo.rt_offset,
+                        pdo.sizeInBytes(),
                         connected.data() + idx);
                 std::cerr << "Registering " << buf << " as Input\n";
                 break;
@@ -1224,53 +1257,104 @@ int ec_domain::activate()
     return 0;
 }
 
+/** Copies \a n_bits bits, LSB first (like EC_READ_BIT()). */
+static void copy_bits(
+        uint8_t *dst,
+        size_t dst_bit_offset,
+        const uint8_t *src,
+        size_t src_bit_offset,
+        size_t n_bits)
+{
+    if (dst_bit_offset % 8 == 0 && src_bit_offset % 8 == 0) {
+        const size_t n_bytes = n_bits / 8;
+        std::memcpy(
+                dst + dst_bit_offset / 8, src + src_bit_offset / 8, n_bytes);
+        dst_bit_offset += n_bytes * 8;
+        src_bit_offset += n_bytes * 8;
+        n_bits -= n_bytes * 8;
+    }
+    for (size_t i = 0; i < n_bits; ++i) {
+        const size_t s = src_bit_offset + i;
+        const size_t d = dst_bit_offset + i;
+        const uint8_t mask = 1 << (d % 8);
+        if ((src[s / 8] >> (s % 8)) & 1) {
+            dst[d / 8] |= mask;
+        }
+        else {
+            dst[d / 8] &= ~mask;
+        }
+    }
+}
+
 int ec_domain::process()
 {
     rtipc_rx(rt_group);
+    for (const auto &pdo : mapped_pdos) {
+        if (pdo.dir == EC_DIR_INPUT) {
+            copy_bits(
+                    data.data(),
+                    pdo.domain_bit_offset,
+                    rt_data.data() + pdo.rt_offset,
+                    0,
+                    pdo.size_bits);
+        }
+    }
     return 0;
 }
 
 int ec_domain::queue()
 {
+    for (const auto &pdo : mapped_pdos) {
+        if (pdo.dir == EC_DIR_OUTPUT) {
+            copy_bits(
+                    rt_data.data() + pdo.rt_offset,
+                    0,
+                    data.data(),
+                    pdo.domain_bit_offset,
+                    pdo.size_bits);
+        }
+    }
     rtipc_tx(rt_group);
     return 0;
 }
 
-ssize_t ec_domain::map(
-        ec_slave_config const &config,
-        unsigned int syncManager,
-        uint16_t pdo_index)
+ssize_t
+ec_domain::map(ec_slave_config const &config, unsigned int syncManager)
 {
     if (activated_) {
         return -1;
     }
-    for (const auto &pdo : mapped_pdos) {
-        if (pdo.slave_address == config.address
-            && syncManager == pdo.syncManager && pdo_index == pdo.pdo_index) {
+    for (const auto &sm_map : mapped_sms) {
+        if (sm_map.slave_address == config.address
+            && syncManager == sm_map.syncManager) {
             // already mapped;
-            return pdo.offset;
+            return sm_map.offset;
         }
     }
 
     // The real EtherCAT master maps the complete contents of a sync
-    // manager as one contiguous block, so applications may rely on
-    // pointer arithmetic to get from one PDO to the next PDO of the same
-    // sync manager. Mirror that here by mapping all PDOs of the sync
-    // manager at once, instead of only the requested one.
+    // manager as one contiguous block with the PDOs packed bitwise, so
+    // applications may rely on pointer arithmetic to get from one PDO
+    // entry to the next one of the same sync manager. Mirror that here.
+    // Towards RtIPC, every PDO keeps its own byte-aligned variable.
     const auto &sm = config.sync_managers.at(syncManager);
-    ssize_t requested_offset = -1;
+    const auto ans = data.size();
+    size_t bit_offset = ans * 8;
     for (const auto &assigned_pdo : sm.pdos) {
-        const auto index = assigned_pdo.first;
-        const auto ans = data.size();
-        const auto size = assigned_pdo.second.sizeInBytes();
+        const auto size_bits = assigned_pdo.second.sizeInBits();
         mapped_pdos.emplace_back(
-                ans, size, config.address, syncManager, index, sm.dir);
-        data.resize(ans + size);
-        if (index == pdo_index) {
-            requested_offset = ans;
-        }
+                bit_offset,
+                size_bits,
+                0,  // rt_offset, assigned in activate()
+                config.address,
+                syncManager,
+                assigned_pdo.first,
+                sm.dir);
+        bit_offset += size_bits;
     }
-    return requested_offset;
+    mapped_sms.emplace_back(ans, config.address, syncManager);
+    data.resize(ans + sm.sizeInBytes());
+    return ans;
 }
 
 /*****************************************************************************

@@ -61,10 +61,16 @@ struct pdo
 {
         std::vector<ec_pdo_entry_info_t> entries;
 
-        size_t sizeInBytes() const;
+        size_t sizeInBits() const;
 
-        Offset findEntry(uint16_t idx, uint8_t subindex) const;
-        Offset findEntryByPos(unsigned int) const;
+        /* The returned offsets are relative to the start of the sync
+         * manager, if the bit offset of the PDO is given. */
+        Offset findEntry(
+                uint16_t idx,
+                uint8_t subindex,
+                size_t pdo_bit_offset = 0) const;
+        Offset
+        findEntryByPos(unsigned int, size_t pdo_bit_offset = 0) const;
 };
 
 struct syncManager
@@ -95,6 +101,12 @@ struct syncManager
         {
             pdos.clear();
         }
+
+        /* Like the real master, the PDOs of a sync manager are packed
+         * bitwise one after another. Only the sync manager as a whole is
+         * padded to full bytes. */
+        size_t sizeInBytes() const;
+        size_t pdoBitOffset(size_t pdo_pos) const;
 };
 
 class ec_address
@@ -175,32 +187,60 @@ struct ec_slave_config
 struct ec_domain
 {
     private:
+        /* The domain data is laid out like with the real master: Each
+         * mapped sync manager is one contiguous block with its PDOs packed
+         * bitwise. The RtIPC interface to the simulator, however, has one
+         * variable per PDO, each starting at a byte boundary. The PDOs are
+         * copied between both representations in process() and queue(). */
         struct PdoMap
         {
-                size_t offset;
-                size_t size_bytes;
+                size_t domain_bit_offset; /**< Bit offset in data. */
+                size_t size_bits;
+                size_t rt_offset; /**< Byte offset in rt_data. */
                 ec_address slave_address;
                 unsigned int syncManager;
                 uint16_t pdo_index;
                 ec_direction_t dir;
 
-                PdoMap(size_t offset,
-                       size_t size_bytes,
+                PdoMap(size_t domain_bit_offset,
+                       size_t size_bits,
+                       size_t rt_offset,
                        ec_address slave_address,
                        unsigned int syncManager,
                        uint16_t pdo_index,
                        ec_direction_t dir):
-                    offset(offset),
-                    size_bytes(size_bytes),
+                    domain_bit_offset(domain_bit_offset),
+                    size_bits(size_bits),
+                    rt_offset(rt_offset),
                     slave_address(slave_address),
                     syncManager(syncManager),
                     pdo_index(pdo_index),
                     dir(dir)
                 {}
+
+                size_t sizeInBytes() const { return (size_bits + 7) / 8; }
         };
 
-        std::vector<uint8_t> data;
+        struct SyncManagerMap
+        {
+                size_t offset; /**< Byte offset in data. */
+                ec_address slave_address;
+                unsigned int syncManager;
+
+                SyncManagerMap(
+                        size_t offset,
+                        ec_address slave_address,
+                        unsigned int syncManager):
+                    offset(offset),
+                    slave_address(slave_address),
+                    syncManager(syncManager)
+                {}
+        };
+
+        std::vector<uint8_t> data;    /**< Process data (application). */
+        std::vector<uint8_t> rt_data; /**< Per-PDO buffers for RtIPC. */
         std::vector<unsigned char> connected;
+        std::vector<SyncManagerMap> mapped_sms;
         std::vector<PdoMap> mapped_pdos;
         rtipc_group *rt_group;
         const char *prefix;
@@ -230,10 +270,7 @@ struct ec_domain
 
         size_t getNumSlaves() const { return numSlaves; }
 
-        ssize_t
-        map(ec_slave_config const &config,
-            unsigned int syncManager,
-            uint16_t pdo_index);
+        ssize_t map(ec_slave_config const &config, unsigned int syncManager);
 
         ec_master_t *getMaster() const { return master; }
 };

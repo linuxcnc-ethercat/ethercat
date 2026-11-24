@@ -1,7 +1,7 @@
 /*****************************************************************************
  *
- *  Copyright (C) 2026  StitchLilo626
- *  <43428443-StitchLilo626@users.noreply.gitlab.com>
+ *  Copyright (C) 2026  WEI Qinggang
+ *  <stitchqgwei@163.com>
  *
  *  This file is part of the IgH EtherCAT master userspace library.
  *

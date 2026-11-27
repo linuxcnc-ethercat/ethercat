@@ -4869,12 +4869,7 @@ static ATTRIBUTES int ec_ioctl_slave_soe_read(
     retval = ecrt_master_read_idn(master, ioctl.slave_position,
             ioctl.drive_no, ioctl.idn, data, ioctl.mem_size, &ioctl.data_size,
             &ioctl.error_code);
-    if (retval) {
-        kfree(data);
-        return retval;
-    }
-
-    if (copy_to_user((void __user *) ioctl.data,
+    if (!retval && copy_to_user((void __user *) ioctl.data,
                 data, ioctl.data_size)) {
         kfree(data);
         return -EFAULT;
@@ -4923,9 +4918,6 @@ static ATTRIBUTES int ec_ioctl_slave_soe_write(
             ioctl.drive_no, ioctl.idn, data, ioctl.data_size,
             &ioctl.error_code);
     kfree(data);
-    if (retval) {
-        return retval;
-    }
 
     if (__copy_to_user((void __user *) arg, &ioctl, sizeof(ioctl))) {
         retval = -EFAULT;

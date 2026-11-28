@@ -54,6 +54,7 @@ UPDOWN_INTERFACES=""
 DEVICE_MODULES=""
 MODPROBE_FLAGS=""
 SII_CACHING=""
+SELECTIVE_DEVICE_BIND=""
 
 # shellcheck source=/etc/ethercat.conf
 . "${ETHERCAT_CONFIG}"
@@ -117,6 +118,7 @@ mac_to_pci_addr() {
         if [[ "${cur_mac,,}" = "${want}" ]]; then
             dev="$(dirname "${addr_file}")/device"
             [[ -e "${dev}" ]] || continue  # skip virtual interfaces
+            [[ "$(basename "$(readlink -f "${dev}/subsystem")")" = "pci" ]] || continue
             basename "$(readlink -f "${dev}")"
             return 0
         fi
@@ -153,13 +155,19 @@ unbind_pci_devices() {
 
 #------------------------------------------------------------------------------
 # Ask the kernel to probe the PCI devices in the address list $@ again, so
-# that a loaded standard driver can claim them
+# that a loaded standard driver can claim them. Addresses that failed are
+# stored in the REPROBE_FAILED array. Returns 1 if any address failed.
 
 reprobe_pci_devices() {
-    local addr
+    local addr rc=0
+    REPROBE_FAILED=()
     for addr in "$@"; do
-        echo "${addr}" > /sys/bus/pci/drivers_probe 2>/dev/null || true
+        if ! echo "${addr}" 2>/dev/null > /sys/bus/pci/drivers_probe; then
+            REPROBE_FAILED+=("${addr}")
+            rc=1
+        fi
     done
+    return "${rc}"
 }
 
 #------------------------------------------------------------------------------
@@ -167,13 +175,25 @@ reprobe_pci_devices() {
 
 module_pci_devices() {
     local entry addr
-    for entry in /sys/module/"$1"/drivers/pci:*/*; do
+    for entry in /sys/module/"${1//-/_}"/drivers/pci:*/*; do
         [[ -L "${entry}" ]] || continue
         addr=$(basename "${entry}")
         case "${addr}" in
-            [0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]:*) echo "${addr}" ;;
+            *:*:*.*) echo "${addr}" ;;
         esac
     done
+}
+
+#------------------------------------------------------------------------------
+
+collect_pci_addr() {
+    local pci_addr
+    [[ "${SELECTIVE_DEVICE_BIND}" = "1" && -n "${1}" ]] || return 0
+    if pci_addr=$(mac_to_pci_addr "${1}"); then
+        ECAT_PCI_ADDRS+=("${pci_addr}")
+    else
+        ALL_COVERED=0
+    fi
 }
 
 #------------------------------------------------------------------------------
@@ -190,6 +210,7 @@ start)
     DEVICES=""
     BACKUPS=""
     ECAT_PCI_ADDRS=()
+    ALL_COVERED=1
     MASTER_INDEX=0
 
     while true; do
@@ -204,13 +225,11 @@ start)
 
         parse_mac_address "${DEVICE}"
         DEVICES="${DEVICES}${MAC}"
-        PCI_ADDR=$(mac_to_pci_addr "${MAC}" || true)
-        if [[ -n "${PCI_ADDR}" ]]; then ECAT_PCI_ADDRS+=("${PCI_ADDR}"); fi
+        collect_pci_addr "${MAC}"
 
         parse_mac_address "${BACKUP}"
         BACKUPS="${BACKUPS}${MAC}"
-        PCI_ADDR=$(mac_to_pci_addr "${MAC}" || true)
-        if [[ -n "${PCI_ADDR}" ]]; then ECAT_PCI_ADDRS+=("${PCI_ADDR}"); fi
+        collect_pci_addr "${MAC}"
 
         MASTER_INDEX=$((MASTER_INDEX + 1))
     done
@@ -251,7 +270,7 @@ start)
         if [[ "${MODULE}" != "generic" ]]; then
             STDMODULE=$(std_module_name "${MODULE}")
             CLAIM_RC=1
-            if [[ "${#ECAT_PCI_ADDRS[@]}" -gt 0 ]]; then
+            if [[ "${SELECTIVE_DEVICE_BIND}" = "1" && "${ALL_COVERED}" -eq 1 ]]; then
                 unbind_pci_devices "${STDMODULE}" "${ECAT_PCI_ADDRS[@]}"
                 CLAIM_RC=$?
             fi
@@ -267,8 +286,10 @@ start)
                     UNBOUND=1
                     ;;
                 *)
-                    # Fallback (no PCI device or unbinding failed): hand back
-                    # anything unbound, then replace the standard module as before.
+                    # Fallback (selective binding disabled, a configured device
+                    # is not a PCI device or was not found, or unbinding failed):
+                    # hand back anything unbound, then replace the standard
+                    # module as before.
                     reprobe_pci_devices "${CLAIMED_PCI[@]}"
                     # unload standard module and check if unloading was successful
                     "${RMMOD}" "${STDMODULE}" 2> /dev/null || true
@@ -300,19 +321,23 @@ start)
 #------------------------------------------------------------------------------
 
 stop)
+    PENDING_PCI=()
+    ECAT_PCI_BOUND=()
     # unload EtherCAT device modules
     for MODULE in "${DEVICE_MODULES_ARR[@]}" master; do
         ECMODULE="ec_${MODULE}"
         if ! "${LSMOD}" | grep -q "^${ECMODULE//-/_} "; then
             continue # ec_* module not loaded
         fi
-        mapfile -t ECAT_PCI_BOUND < <(module_pci_devices "${ECMODULE}")
+        if [[ "${SELECTIVE_DEVICE_BIND}" = "1" ]]; then
+            mapfile -t ECAT_PCI_BOUND < <(module_pci_devices "${ECMODULE}")
+        fi
         if ! "${RMMOD}" "${ECMODULE}"; then
             exit 1
         fi
         # The standard module may still be loaded, so it will not pick the
         # released NICs up by itself: probe them explicitly.
-        reprobe_pci_devices "${ECAT_PCI_BOUND[@]}"
+        reprobe_pci_devices "${ECAT_PCI_BOUND[@]}" || PENDING_PCI+=("${REPROBE_FAILED[@]}")
     done
 
     sleep 1
@@ -325,20 +350,28 @@ stop)
         "${MODPROBE}" "${MODPROBE_FLAGS_ARR[@]}" "$(std_module_name "${MODULE}")"
     done
 
+    STOP_RC=0
+    if ! reprobe_pci_devices "${PENDING_PCI[@]}"; then
+        for addr in "${REPROBE_FAILED[@]}"; do
+            printf '%s\n' "ERROR: could not re-probe ${addr}" >&2
+        done
+        STOP_RC=1
+    fi
+
     # bring down all updown interfaces
     for interface in "${UPDOWN_ARR[@]}"; do
         "${IP}" link set dev "${interface}" down
     done
 
-    exit 0
+    exit "${STOP_RC}"
     ;;
 
 #------------------------------------------------------------------------------
 
 restart)
-    "$0" -c "${ETHERCAT_CONFIG}" stop || exit 1
+    "$0" stop || exit 1
     sleep 1
-    "$0" -c "${ETHERCAT_CONFIG}" start
+    "$0" start
     ;;
 
 #------------------------------------------------------------------------------

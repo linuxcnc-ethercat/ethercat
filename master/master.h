@@ -286,6 +286,8 @@ struct ec_master {
     unsigned int debug_level; /**< Master debug level. */
     unsigned int run_on_cpu;  /**< Bind kernel threads to this cpu. */
     unsigned int sii_caching;  /**< SII caching mode. */
+    unsigned int sii_cache_flush; /**< Caching was turned off, the master
+                                    FSM frees the cached pages. */
     ec_stats_t stats; /**< Cyclic statistics. */
 
     struct task_struct *thread; /**< Master thread. */
@@ -391,7 +393,8 @@ ec_slave_config_t *ecrt_master_slave_config_err(ec_master_t *, uint16_t,
         uint16_t, uint32_t, uint32_t);
 
 int ec_master_cache_sii_page(ec_master_t *, const ec_sii_page_t *);
-ec_sii_page_t *ec_master_find_cached_sii_page(const ec_master_t *,
+void ec_master_flush_sii_cache(ec_master_t *);
+ec_sii_page_t *ec_master_find_cached_sii_page(ec_master_t *,
         uint32_t, uint32_t, uint32_t, uint32_t, uint16_t);
 
 void ec_master_calc_dc(ec_master_t *);

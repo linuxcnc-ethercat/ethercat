@@ -227,6 +227,9 @@ void ec_fsm_master_state_start(
 
     fsm->idle = 1;
 
+    // caching was turned off (ecrt_master_sii_caching())
+    ec_master_flush_sii_cache(master);
+
     // check for emergency requests
     if (!list_empty(&master->emerg_reg_requests)) {
         ec_reg_request_t *request;

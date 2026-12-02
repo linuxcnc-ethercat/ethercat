@@ -115,7 +115,6 @@ const unsigned int rate_intervals[] = {
 /****************************************************************************/
 
 void ec_master_clear_config(ec_master_t *);
-void ec_master_clear_sii_cache(ec_master_t *);
 void ec_master_clear_slave_configs(ec_master_t *);
 void ec_master_clear_domains(ec_master_t *);
 int ec_master_thread_start(ec_master_t *, int (*)(void *), const char *);

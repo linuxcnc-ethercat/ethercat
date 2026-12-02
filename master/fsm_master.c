@@ -485,6 +485,11 @@ int ec_fsm_master_action_process_sii(
         list_del_init(&request->list); // dequeue
         request->state = EC_INT_REQUEST_BUSY;
 
+        // The write changes the SII of this slave, also if it fails half
+        // way, and a cached page of its type would hide that: drop the
+        // cache, the next scan reads the SII again.
+        ec_master_clear_sii_cache(master);
+
         // slave could be on the backup link, so before setting the SII
         // assignment or starting to process the request, set the device
         fsm->datagram->device_index = request->slave->device_index;

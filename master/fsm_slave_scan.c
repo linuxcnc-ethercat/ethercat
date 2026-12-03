@@ -841,10 +841,15 @@ void ec_fsm_slave_scan_state_sii_data(
         EC_SLAVE_ERR(slave, "Failed to analyze category data.\n");
         fsm->slave->error_flag = 1;
         fsm->state = ec_fsm_slave_scan_state_error;
+        return;
     }
 
-    // Add the page that we just read to the cache
-    ec_master_cache_sii_page(slave->master, &slave->sii_page);
+    // Add the page that we just read to the cache, unless the size read
+    // failed or ran over and only the first 0x40 words were fetched: a
+    // complete SII always has more (at least the end marker).
+    if (slave->sii_page.word_count > EC_FIRST_SII_CATEGORY_OFFSET) {
+        ec_master_cache_sii_page(slave->master, &slave->sii_page);
+    }
 
 #ifdef EC_REGALIAS
     ec_fsm_slave_scan_enter_regalias(fsm);

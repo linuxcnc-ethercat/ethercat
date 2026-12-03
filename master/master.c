@@ -2656,6 +2656,7 @@ int ec_master_cache_sii_page(
     ret = ec_sii_page_copy(cached_page, page);
     if (ret) {
         EC_MASTER_ERR(master, "Failed to copy SII page!\n");
+        kfree(cached_page);
         return ret;
     }
 

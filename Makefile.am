@@ -75,6 +75,7 @@ mydist:
 dist-hook:
 	-if which git >/dev/null 2>&1; then \
 		git -C $(srcdir) describe 2>/dev/null >$(distdir)/revision; \
+		git -C $(srcdir) rev-parse HEAD 2>/dev/null >$(distdir)/commit; \
 	fi
 
 mrproper: clean cleandoc

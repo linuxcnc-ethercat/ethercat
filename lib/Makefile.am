@@ -110,6 +110,28 @@ ethercat-config.cmake: $(srcdir)/ethercat-config.cmake.in Makefile
 
 #-----------------------------------------------------------------------------
 
+# Package metadata ELF note for SBOM tools, regenerated on every make, but
+# only rewritten (and the library relinked) when the git commit changes.
+
+if ENABLE_PACKAGE_METADATA
+nodist_libethercat_la_SOURCES = package-note.c
+if ENABLE_RTDM
+nodist_libethercat_rtdm_la_SOURCES = package-note.c
+endif
+BUILT_SOURCES = package-note.c
+CLEANFILES += package-note.c
+endif
+
+package-note.c: FORCE
+	$(AM_V_GEN)$(SHELL) $(top_srcdir)/script/package-note.sh $@ \
+		libethercat $(VERSION) LGPL-2.1-only $(top_srcdir)
+
+FORCE:
+
+.PHONY: FORCE
+
+#-----------------------------------------------------------------------------
+
 .PHONY: symbol-version-check
 
 # check whether all symbols marked with EC_PUBLIC_API are listed in

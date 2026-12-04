@@ -45,6 +45,7 @@ lib/*.cmake
 lib/libethercat.la
 lib/libethercat.pc
 libtool
+**/package-note.c
 master/*.o.d
 script/ethercat
 script/ethercat.service

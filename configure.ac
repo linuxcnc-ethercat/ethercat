@@ -1261,6 +1261,55 @@ fi
 AM_CONDITIONAL(BUILD_TOOL, test "x$tool" = "x1")
 
 #-----------------------------------------------------------------------------
+# Package metadata ELF note (FDO_PACKAGING_METADATA) for SBOM tools
+#-----------------------------------------------------------------------------
+
+AC_MSG_CHECKING([whether to embed package metadata notes])
+
+AC_ARG_ENABLE([package-metadata],
+    AS_HELP_STRING([--enable-package-metadata],
+                   [Embed package metadata ELF note into libraries and
+                    tool [default=yes]]),
+    [
+        case "${enableval}" in
+            yes) pkgmeta=1
+                ;;
+            no) pkgmeta=0
+                ;;
+            *) AC_MSG_ERROR([Invalid value for --enable-package-metadata])
+                ;;
+        esac
+    ],
+    [
+        # Keep the distribution's own note (e.g. Fedora redhat-rpm-config)
+        case "${LDFLAGS}" in
+            *package-metadata*|*package_note*|*package-notes*) pkgmeta=0
+                ;;
+            *) pkgmeta=1
+                ;;
+        esac
+    ]
+)
+
+if test "x${pkgmeta}" = "x1"; then
+    AC_LANG_PUSH([C])
+    AC_COMPILE_IFELSE([AC_LANG_SOURCE([[
+__asm__("\t.pushsection .note.package,\"a\"\n\t.p2align 2\n"
+    "\t.long 4\n\t.long 0\n\t.long 0xcafe1a7e\n\t.asciz \"FDO\"\n"
+    "\t.popsection\n");
+]])], [], [pkgmeta=0])
+    AC_LANG_POP([C])
+fi
+
+if test "x${pkgmeta}" = "x1"; then
+    AC_MSG_RESULT([yes])
+else
+    AC_MSG_RESULT([no])
+fi
+
+AM_CONDITIONAL(ENABLE_PACKAGE_METADATA, test "x$pkgmeta" = "x1")
+
+#-----------------------------------------------------------------------------
 # Userspace library generation
 #-----------------------------------------------------------------------------
 

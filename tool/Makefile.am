@@ -126,6 +126,23 @@ ethercat_CXXFLAGS = \
 	-Wall -DREV=$(REV) \
 	-fno-strict-aliasing
 
+# Package metadata ELF note for SBOM tools, regenerated on every make, but
+# only rewritten (and the tool relinked) when the git commit changes.
+
+if ENABLE_PACKAGE_METADATA
+nodist_ethercat_SOURCES = package-note.c
+BUILT_SOURCES = package-note.c
+CLEANFILES = package-note.c
+endif
+
+package-note.c: FORCE
+	$(AM_V_GEN)$(SHELL) $(top_srcdir)/script/package-note.sh $@ \
+		ethercat $(VERSION) GPL-2.0-only $(top_srcdir)
+
+FORCE:
+
+.PHONY: FORCE
+
 check_PROGRAMS = foe_read_test
 TESTS = $(check_PROGRAMS)
 

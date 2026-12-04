@@ -46,6 +46,23 @@ libfakeethercat_la_LDFLAGS = -version-info $(LIBETHERCAT_VERSION_INFO) \
 
 libfakeethercat_la_DEPENDENCIES = ../lib/libethercat.map
 
+# Package metadata ELF note for SBOM tools, regenerated on every make, but
+# only rewritten (and the library relinked) when the git commit changes.
+
+if ENABLE_PACKAGE_METADATA
+nodist_libfakeethercat_la_SOURCES = package-note.c
+BUILT_SOURCES = package-note.c
+CLEANFILES = package-note.c
+endif
+
+package-note.c: FORCE
+	$(AM_V_GEN)$(SHELL) $(top_srcdir)/script/package-note.sh $@ \
+		libfakeethercat $(VERSION) LGPL-2.1-only $(top_srcdir)
+
+FORCE:
+
+.PHONY: FORCE
+
 # Public API regression tests; no EtherCAT devices or activation required.
 check_PROGRAMS = pdo_position_test
 TESTS = $(check_PROGRAMS)

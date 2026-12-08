@@ -6668,11 +6668,15 @@ static int stmmac_device_event(struct notifier_block *unused,
 
 	switch (event) {
 	case NETDEV_CHANGENAME:
+#if SUSE_VERSION == 1 && SUSE_PATCHLEVEL >= 3 /* SLFO 1.3 = SLE 16.1 */
+		debugfs_change_name(priv->dbgfs_dir, "%s", dev->name);
+#else
 		if (priv->dbgfs_dir)
 			priv->dbgfs_dir = debugfs_rename(stmmac_fs_dir,
 							 priv->dbgfs_dir,
 							 stmmac_fs_dir,
 							 dev->name);
+#endif
 		break;
 	}
 done:

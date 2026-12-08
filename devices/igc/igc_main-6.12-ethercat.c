@@ -1674,7 +1674,7 @@ done:
 		if (igc_request_tx_tstamp(adapter, skb, &tstamp_flags)) {
 			skb_shinfo(skb)->tx_flags |= SKBTX_IN_PROGRESS;
 			tx_flags |= IGC_TX_FLAGS_TSTAMP | tstamp_flags;
-#if SUSE_VERSION == 16 && SUSE_PATCHLEVEL >= 1
+#if SUSE_VERSION == 1 && SUSE_PATCHLEVEL >= 3 /* SLFO 1.3 = SLE 16.1 */
 			if (skb->sk &&
 			    READ_ONCE(skb->sk->sk_tsflags) & SOF_TIMESTAMPING_BIND_PHC)
 #else
@@ -3045,7 +3045,7 @@ static void igc_xdp_xmit_zc(struct igc_ring *ring)
 		meta_req.tx_ring = ring;
 		meta_req.tx_buffer = bi;
 		meta_req.meta = meta;
-#if SUSE_VERSION == 16 && SUSE_PATCHLEVEL >= 1
+#if SUSE_VERSION == 1 && SUSE_PATCHLEVEL >= 3 /* SLFO 1.3 = SLE 16.1 */
 		xsk_tx_metadata_request(pool, &meta, &igc_xsk_tx_metadata_ops,
 					&meta_req);
 #else

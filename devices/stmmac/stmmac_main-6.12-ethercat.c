@@ -2601,7 +2601,7 @@ static bool stmmac_xdp_xmit_zc(struct stmmac_priv *priv, u32 queue, u32 budget)
 		meta_req.priv = priv;
 		meta_req.tx_desc = tx_desc;
 		meta_req.set_ic = &set_ic;
-#if SUSE_VERSION == 16 && SUSE_PATCHLEVEL >= 1
+#if SUSE_VERSION == 1 && SUSE_PATCHLEVEL >= 3 /* SLFO 1.3 = SLE 16.1 */
 		xsk_tx_metadata_request(pool, &meta,
 					&stmmac_xsk_tx_metadata_ops, &meta_req);
 #else

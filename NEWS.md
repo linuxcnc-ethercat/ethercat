@@ -1,5 +1,23 @@
 # Version History
 
+## Version 1.6.14
+
+- Fixed segmented SDO download: If an emergency (or an EoE frame with
+  EoE disabled) was received while waiting for a download segment
+  response, the FSM continued with the wrong state.
+- Fixed error handling of `ec_slave_mbox_fetch()` in the VoE handler.
+- Fixed setting the wrong request's state on EoE cleanup.
+- Library: Always export the `ecrt_slave_config_eoe_*()` functions;
+  they return `-EOPNOTSUPP` when EoE is disabled. This fixes linking
+  with lld and `--disable-eoe`.
+- Adapted the generic driver to the `kernel_bind()` API change in
+  Linux 6.18.57.
+- Fixed igc and stmmac drivers for SUSE Linux Enterprise / openSUSE
+  Leap 16.1 kernel 6.12 (SLFO 1.3 backports).
+- ccat: Include `suse_version.h` only for kernels >= 5.14.
+- Build dwmac-intel only on x86.
+- Build fake library with `-std=c++11` to support older compilers.
+
 ## Version 1.6.13
 
 - Made the macb (Cadence GEM) EtherCAT RX path allocation-free to

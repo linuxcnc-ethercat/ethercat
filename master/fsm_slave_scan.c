@@ -718,7 +718,7 @@ void ec_fsm_slave_scan_state_sii_ident(
 #ifdef EC_REGALIAS
         ec_fsm_slave_scan_enter_regalias(fsm);
 #else
-        if (slave->sii.mailbox_protocols & EC_MBOX_COE) {
+        if (slave->sii.mailbox_protocols) {
             ec_fsm_slave_scan_enter_preop(fsm);
         } else {
             fsm->state = ec_fsm_slave_scan_state_end;
@@ -857,7 +857,7 @@ void ec_fsm_slave_scan_state_sii_data(
 #ifdef EC_REGALIAS
     ec_fsm_slave_scan_enter_regalias(fsm);
 #else
-    if (slave->sii.mailbox_protocols & EC_MBOX_COE) {
+    if (slave->sii.mailbox_protocols) {
         ec_fsm_slave_scan_enter_preop(fsm);
     } else {
         fsm->state = ec_fsm_slave_scan_state_end;
@@ -915,7 +915,7 @@ void ec_fsm_slave_scan_state_regalias(
                 slave->effective_alias);
     }
 
-    if (slave->sii.mailbox_protocols & EC_MBOX_COE) {
+    if (slave->sii.mailbox_protocols) {
         ec_fsm_slave_scan_enter_preop(fsm);
     } else {
         fsm->state = ec_fsm_slave_scan_state_end;
@@ -938,6 +938,13 @@ void ec_fsm_slave_scan_enter_preop(
     if (current_state != EC_SLAVE_STATE_PREOP
             && current_state != EC_SLAVE_STATE_SAFEOP
             && current_state != EC_SLAVE_STATE_OP) {
+        if (!(slave->sii.mailbox_protocols & EC_MBOX_COE)) {
+            /* No CoE: no PDOs to scan, don't force PREOP. The slave
+             * configuration sets the mailbox sizes. */
+            fsm->state = ec_fsm_slave_scan_state_end;
+            return;
+        }
+
         if (slave->master->debug_level) {
             char str[EC_STATE_STRING_SIZE];
             ec_state_string(current_state, str, 0);
@@ -1096,7 +1103,14 @@ void ec_fsm_slave_scan_state_mailbox_cleared(
 
     slave->valid_mbox_data = 1;
 
-    ec_fsm_slave_scan_enter_pdos(fsm);
+    /* Non-CoE mailbox slave: the sizes are read, there are no PDOs to scan.
+     * A rescan in OPERATION does not reconfigure it, so this read is where
+     * its mailbox sizes come from. */
+    if (slave->sii.mailbox_protocols & EC_MBOX_COE) {
+        ec_fsm_slave_scan_enter_pdos(fsm);
+    } else {
+        fsm->state = ec_fsm_slave_scan_state_end;
+    }
 }
 
 /****************************************************************************/

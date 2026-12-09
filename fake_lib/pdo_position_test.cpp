@@ -202,6 +202,45 @@ static void failed_registration_and_retry(bool by_position, bool incremental)
     EXPECT(ecrt_domain_size(f.domain) == 4);
 }
 
+static void bitwise_packing()
+{
+    // 16 PDOs with a single bit each (like EL1809) occupy two bytes.
+    Fixture f;
+    ec_pdo_entry_info_t entries[16];
+    ec_pdo_info_t pdos[16];
+    for (unsigned int i = 0; i < 16; ++i) {
+        entries[i] = {static_cast<uint16_t>(0x6000 + 0x10 * i), 0, 1};
+        pdos[i] = {static_cast<uint16_t>(0x1a00 + i), 1, entries + i};
+    }
+    f.configure(pdos, 16);
+
+    unsigned int bit = 99;
+    EXPECT(f.index(0x6000, &bit) == 0);
+    EXPECT(bit == 0);
+    EXPECT(ecrt_domain_size(f.domain) == 2);
+    for (unsigned int i = 0; i < 16; ++i) {
+        bit = 99;
+        EXPECT(f.index(0x6000 + 0x10 * i, &bit) == (int) (i / 8));
+        EXPECT(bit == i % 8);
+        bit = 99;
+        EXPECT(f.position(i, 0, &bit) == (int) (i / 8));
+        EXPECT(bit == i % 8);
+    }
+    EXPECT(f.index(0x6010) < 0);  // unaligned without bit_position
+    EXPECT(ecrt_domain_size(f.domain) == 2);
+
+    // A PDO following an odd number of bits is not byte-aligned.
+    Fixture g;
+    ec_pdo_entry_info_t status[] = {{0x6000, 0, 3}};
+    ec_pdo_entry_info_t value[] = {{0x6010, 0, 16}};
+    ec_pdo_info_t mixed[] = {{0x1a00, 1, status}, {0x1a01, 1, value}};
+    g.configure(mixed, 2);
+    bit = 99;
+    EXPECT(g.index(0x6010, &bit) == 0);
+    EXPECT(bit == 3);
+    EXPECT(ecrt_domain_size(g.domain) == 3);
+}
+
 int main()
 {
     // Isolate RtIPC from the user's settings, files and concurrent test runs.
@@ -228,6 +267,7 @@ int main()
     failed_registration_and_retry(false, true);
     failed_registration_and_retry(true, false);
     failed_registration_and_retry(true, true);
+    bitwise_packing();
     const std::string master_home = std::string(home) + "/0";
     EXPECT(rmdir(master_home.c_str()) == 0);
     EXPECT(rmdir(home) == 0);

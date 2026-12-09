@@ -45,6 +45,11 @@
     `-EOPNOTSUPP` there.
   - Use `str.read()` to read into `char*` (deprecated in C++20).
 - Fake library:
+  - The PDOs of a sync manager are packed bitwise in the domain (like the
+    real master) instead of padding each PDO to full bytes. Applications
+    can now use pointer arithmetic over consecutive bit-sized PDOs
+    The RtIPC interface to simulators is unchanged: there is
+    still one byte-aligned variable per PDO.
   - The domain layout follows the PDO assignment order (like the real
     master) instead of the ascending PDO index. Offsets change for
     configurations with a non-ascending PDO order; applications using the

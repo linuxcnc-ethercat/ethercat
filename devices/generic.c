@@ -334,6 +334,8 @@ int ec_gen_device_start_xmit(
     iov.iov_base = skb->data;
     iov.iov_len = len;
     memset(&msg, 0, sizeof(msg));
+    // A stalled socket must not block the cycle or the other interface.
+    msg.msg_flags = MSG_DONTWAIT;
 
     ret = kernel_sendmsg(dev->socket, &msg, &iov, 1, len);
 

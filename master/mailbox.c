@@ -117,6 +117,7 @@ void ec_slave_mbox_prealloc(
 #ifdef EC_EOE
     if (protocols & EC_MBOX_EOE) {
         ec_mbox_data_prealloc(&slave->mbox_eoe_data, size);
+        ec_mbox_data_prealloc(&slave->mbox_eoe_set_ip_data, size);
     }
 #endif
     if (protocols & EC_MBOX_COE) {

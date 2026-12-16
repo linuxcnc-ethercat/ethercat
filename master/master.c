@@ -1242,7 +1242,15 @@ static int ec_master_mbox_dispatch(
     switch (mbox_prot) {
 #ifdef EC_EOE
         case EC_MBOX_TYPE_EOE:
-            mbox_data = &slave->mbox_eoe_data;
+            // Set IP parameter responses are awaited by the slave state
+            // machine, everything else is processed by the EoE handler.
+            if (size > EC_MBOX_HEADER_SIZE &&
+                    (EC_READ_U8(data + EC_MBOX_HEADER_SIZE) & 0x0F) ==
+                    EC_EOE_FRAMETYPE_SET_IP_RES) {
+                mbox_data = &slave->mbox_eoe_set_ip_data;
+            } else {
+                mbox_data = &slave->mbox_eoe_data;
+            }
             break;
 #endif
         case EC_MBOX_TYPE_COE:

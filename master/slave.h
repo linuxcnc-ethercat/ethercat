@@ -233,7 +233,10 @@ struct ec_slave
                                     request. */
 
 #ifdef EC_EOE
-    ec_mbox_data_t mbox_eoe_data; /**< Received mailbox data for EoE. */
+    ec_mbox_data_t mbox_eoe_data; /**< Received mailbox data for EoE (frame
+                                    fragments). */
+    ec_mbox_data_t mbox_eoe_set_ip_data; /**< Received mailbox data for EoE
+                                           (set IP parameter responses). */
 #endif
     ec_mbox_data_t mbox_coe_data; /**< Received mailbox data for CoE. */
     ec_mbox_data_t mbox_foe_data; /**< Received mailbox data for FoE. */

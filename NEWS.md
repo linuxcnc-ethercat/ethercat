@@ -19,6 +19,8 @@
     requests) and made the lock usable in realtime context.
   - Clear slave mailboxes after a re-scan.
   - Warn about overwritten, unfetched mailbox messages.
+  - EoE: Separate buffer for set IP parameter responses, so that they are
+    not dropped by the EoE handler any more.
 - Security fixes against malicious subdevices:
   - Protected `rec_size` calculation in FoE.
   - Check for malicious EoE frame details.

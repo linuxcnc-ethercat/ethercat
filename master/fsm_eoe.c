@@ -83,7 +83,6 @@ void ec_fsm_eoe_init(
     fsm->datagram = NULL;
     fsm->jiffies_start = 0;
     fsm->request = NULL;
-    fsm->frame_type_retries = 0;
     ec_fsm_mbox_init(&fsm->fsm_mbox);
 }
 
@@ -172,7 +171,7 @@ static void ec_fsm_eoe_receive(
         )
 {
     ec_fsm_mbox_receive(&fsm->fsm_mbox, fsm->slave,
-            &fsm->slave->mbox_eoe_data, fsm->jiffies_start,
+            &fsm->slave->mbox_eoe_set_ip_data, fsm->jiffies_start,
             EC_EOE_RESPONSE_TIMEOUT);
     fsm->state = ec_fsm_eoe_set_ip_response;
     fsm->state(fsm, datagram);
@@ -294,6 +293,9 @@ void ec_fsm_eoe_set_ip_start(
         return;
     }
 
+    // discard a late response to a previous request that timed out
+    smp_store_release(&slave->mbox_eoe_set_ip_data.payload_size, 0);
+
     if (ec_fsm_eoe_prepare_set(fsm, datagram)) {
         fsm->state = ec_fsm_eoe_error;
         return;
@@ -350,7 +352,6 @@ void ec_fsm_eoe_set_ip_request(
     }
 
     fsm->jiffies_start = fsm->datagram->jiffies_sent;
-    fsm->frame_type_retries = 10;
 
     ec_fsm_eoe_receive(fsm, datagram);
 }
@@ -384,7 +385,7 @@ void ec_fsm_eoe_set_ip_response(
         return;
     }
 
-    data = ec_slave_mbox_fetch(slave, &slave->mbox_eoe_data,
+    data = ec_slave_mbox_fetch(slave, &slave->mbox_eoe_set_ip_data,
             &mbox_prot, &rec_size);
     if (IS_ERR(data)) {
         fsm->state = ec_fsm_eoe_error;
@@ -419,18 +420,9 @@ void ec_fsm_eoe_set_ip_response(
                     " (frame type %x).\n", frame_type);
             ec_print_data(data, rec_size);
         }
-        if (fsm->frame_type_retries--) {
-            // there may be an EoE segment left in the mailbox.
-            // discard it and receive again.
-            fsm->jiffies_start = jiffies;
-            ec_fsm_eoe_receive(fsm, datagram);
-            return;
-        }
-        else {
-            EC_SLAVE_ERR(slave, "Received no set IP parameter response.\n");
-            fsm->state = ec_fsm_eoe_error;
-            return;
-        }
+        EC_SLAVE_ERR(slave, "Received no set IP parameter response.\n");
+        fsm->state = ec_fsm_eoe_error;
+        return;
     }
 
     req->result = EC_READ_U16(data + 2); // result code 0x0000 means success

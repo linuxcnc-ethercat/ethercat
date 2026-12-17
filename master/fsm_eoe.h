@@ -50,7 +50,6 @@ struct ec_fsm_eoe {
     unsigned long jiffies_start; /**< Timestamp. */
     ec_fsm_mbox_t fsm_mbox; /**< Mailbox receive state machine. */
     ec_eoe_request_t *request; /**< EoE request */
-    unsigned int frame_type_retries; /**< retries upon wrong frame type. */
 };
 
 /****************************************************************************/

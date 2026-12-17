@@ -167,6 +167,7 @@ void ec_slave_init(
 
 #ifdef EC_EOE
     ec_mbox_data_init(&slave->mbox_eoe_data);
+    ec_mbox_data_init(&slave->mbox_eoe_set_ip_data);
 #endif
     ec_mbox_data_init(&slave->mbox_coe_data);
     ec_mbox_data_init(&slave->mbox_foe_data);
@@ -300,6 +301,7 @@ void ec_slave_clear(ec_slave_t *slave /**< EtherCAT slave */)
     // free mailbox response data
 #ifdef EC_EOE
     ec_mbox_data_clear(&slave->mbox_eoe_data);
+    ec_mbox_data_clear(&slave->mbox_eoe_set_ip_data);
 #endif
     ec_mbox_data_clear(&slave->mbox_coe_data);
     ec_mbox_data_clear(&slave->mbox_foe_data);

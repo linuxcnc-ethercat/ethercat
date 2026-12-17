@@ -2528,12 +2528,8 @@ int ec_master_cached_sii_page_matches(
         return 0;
     }
 
-    if ((master->sii_caching & EC_SII_VENDOR) &&
-            cached_page->vendor_id != vendor_id) {
-        return 0;
-    }
-
-    if ((master->sii_caching & EC_SII_PRODUCT) &&
+    // A page describes one product: never serve it to another one.
+    if (cached_page->vendor_id != vendor_id ||
             cached_page->product_code != product_code) {
         return 0;
     }

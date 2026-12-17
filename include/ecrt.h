@@ -680,12 +680,12 @@ typedef enum {
  * For use in the method ecrt_master_sii_caching().
  */
 typedef enum {
-    EC_SII_DISABLE_CACHING = 0, /** Disable SII caching. */
-    EC_SII_VENDOR = 1, /** Use vendor ID. */
-    EC_SII_PRODUCT = 2, /** Use product code. */
-    EC_SII_REVISION = 4, /** Use revision number. */
-    EC_SII_SERIAL = 8, /** Use serial number. */
-    EC_SII_ALIAS = 16, /** Use alias address. */
+    EC_SII_DISABLE_CACHING = 0, /**< Disable SII caching. */
+    EC_SII_VENDOR = 1, /**< Use vendor ID (always used). */
+    EC_SII_PRODUCT = 2, /**< Use product code (always used). */
+    EC_SII_REVISION = 4, /**< Use revision number. */
+    EC_SII_SERIAL = 8, /**< Use serial number. */
+    EC_SII_ALIAS = 16, /**< Use alias address. */
 } ec_sii_caching_fields_t;
 
 /*****************************************************************************

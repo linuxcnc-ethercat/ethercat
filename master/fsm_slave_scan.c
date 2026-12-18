@@ -508,12 +508,12 @@ void ec_fsm_slave_scan_enter_sii_ident(
         ec_fsm_slave_scan_t *fsm /**< slave state machine */
         )
 {
-    // Start fetching identification (alias/vendor/product/revision/serial)
-    // to check for possible SII cache hits
+    // Start fetching the SII header (config area with the alias, vendor,
+    // product, revision and serial) to check for possible SII cache hits
 
     EC_SLAVE_DBG(fsm->slave, 1, "Loading SII identification words.\n");
 
-    fsm->sii_offset = EC_SII_WORD_OFFSET_ALIAS;
+    fsm->sii_offset = 0x0000;
     ec_fsm_sii_read(&fsm->fsm_sii, fsm->slave, fsm->sii_offset,
             EC_FSM_SII_USE_CONFIGURED_ADDRESS);
     fsm->state = ec_fsm_slave_scan_state_sii_ident;
@@ -645,32 +645,13 @@ void ec_fsm_slave_scan_state_sii_ident(
         return;
     }
 
-    if (fsm->sii_offset == EC_SII_WORD_OFFSET_ALIAS) {
-        // First step: Fetch alias from 0x0004, then go to 0x0008
-        // unfortunately it makes no sense to read through, if only 2 words
-        // are read in parallel (depends on the slave)
-        slave->sii.alias = EC_READ_U16(fsm->fsm_sii.value);
-        slave->effective_alias = slave->sii.alias;
-
-        EC_SLAVE_DBG(slave, 1, "Alias %u\n", slave->sii.alias);
-
-        // Continue with vendor ID
-        fsm->sii_offset = EC_SII_WORD_OFFSET_VENDOR;
-        ec_fsm_sii_read(&fsm->fsm_sii, slave, fsm->sii_offset,
-                        EC_FSM_SII_USE_CONFIGURED_ADDRESS);
-        ec_fsm_sii_exec(&fsm->fsm_sii); // execute state immediately
-        return;
-    }
-
-    // Vendor ID and following
-    words_fitting = EC_NUM_SII_IDENT_WORDS + EC_SII_WORD_OFFSET_VENDOR
-        - fsm->sii_offset;
+    words_fitting = EC_NUM_SII_IDENT_WORDS - fsm->sii_offset;
     words_to_copy = min(words_fitting, fsm->fsm_sii.read_word_count);
-    memcpy(fsm->sii_ident + (fsm->sii_offset - EC_SII_WORD_OFFSET_VENDOR) * 2,
-                    fsm->fsm_sii.value, words_to_copy * 2);
+    memcpy(fsm->sii_ident + fsm->sii_offset * 2,
+            fsm->fsm_sii.value, words_to_copy * 2);
 
-    if (fsm->sii_offset - EC_SII_WORD_OFFSET_VENDOR
-            + fsm->fsm_sii.read_word_count < EC_NUM_SII_IDENT_WORDS) {
+    if (fsm->sii_offset + fsm->fsm_sii.read_word_count
+            < EC_NUM_SII_IDENT_WORDS) {
         // fetch the remaining words
         fsm->sii_offset += fsm->fsm_sii.read_word_count;
         ec_fsm_sii_read(&fsm->fsm_sii, slave, fsm->sii_offset,
@@ -679,12 +660,17 @@ void ec_fsm_slave_scan_state_sii_ident(
         return;
     }
 
-    // All identification words read
+    // All header words read
 
-    vendor = EC_READ_U32(fsm->sii_ident);
-    product = EC_READ_U32(fsm->sii_ident + 4);
-    revision = EC_READ_U32(fsm->sii_ident + 8);
-    serial = EC_READ_U32(fsm->sii_ident + 12);
+    slave->sii.alias =
+        EC_READ_U16(fsm->sii_ident + EC_SII_WORD_OFFSET_ALIAS * 2);
+    slave->effective_alias = slave->sii.alias;
+    EC_SLAVE_DBG(slave, 1, "Alias %u\n", slave->sii.alias);
+
+    vendor = EC_READ_U32(fsm->sii_ident + EC_SII_WORD_OFFSET_VENDOR * 2);
+    product = EC_READ_U32(fsm->sii_ident + 0x000A * 2);
+    revision = EC_READ_U32(fsm->sii_ident + 0x000C * 2);
+    serial = EC_READ_U32(fsm->sii_ident + 0x000E * 2);
 
     EC_SLAVE_DBG(slave, 1,
             "Identification 0x%08X / 0x%08X / 0x%08X / 0x%08X\n",
@@ -704,6 +690,12 @@ void ec_fsm_slave_scan_state_sii_ident(
             fsm->state = ec_fsm_slave_scan_state_error;
             return;
         }
+
+        // The header is per slave (alias, checksum, serial), the rest per
+        // type: a page cached from another slave gets this slave's header.
+        memcpy(slave->sii_page.words, fsm->sii_ident,
+                min(sizeof(fsm->sii_ident),
+                    slave->sii_page.word_count * 2));
 
         slave->sii_page.origin = EC_SII_PAGE_CACHED;
 
@@ -849,10 +841,15 @@ void ec_fsm_slave_scan_state_sii_data(
         EC_SLAVE_ERR(slave, "Failed to analyze category data.\n");
         fsm->slave->error_flag = 1;
         fsm->state = ec_fsm_slave_scan_state_error;
+        return;
     }
 
-    // Add the page that we just read to the cache
-    ec_master_cache_sii_page(slave->master, &slave->sii_page);
+    // Add the page that we just read to the cache, unless the size read
+    // failed or ran over and only the first 0x40 words were fetched: a
+    // complete SII always has more (at least the end marker).
+    if (slave->sii_page.word_count > EC_FIRST_SII_CATEGORY_OFFSET) {
+        ec_master_cache_sii_page(slave->master, &slave->sii_page);
+    }
 
 #ifdef EC_REGALIAS
     ec_fsm_slave_scan_enter_regalias(fsm);

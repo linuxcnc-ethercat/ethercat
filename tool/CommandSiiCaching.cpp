@@ -62,8 +62,8 @@ string CommandCache::helpString(const string &binaryBaseName) const
         << endl
         << "combination of the following flags:" << endl
         << "  0 - Disable SII caching" << endl
-        << "  1 - Use vendor ID" << endl
-        << "  2 - Use product code" << endl
+        << "  1 - Use vendor ID (always used)" << endl
+        << "  2 - Use product code (always used)" << endl
         << "  4 - Use revision number" << endl
         << "  8 - Use serial number" << endl
         << " 16 - Use alias address" << endl

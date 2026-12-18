@@ -115,7 +115,6 @@ const unsigned int rate_intervals[] = {
 /****************************************************************************/
 
 void ec_master_clear_config(ec_master_t *);
-void ec_master_clear_sii_cache(ec_master_t *);
 void ec_master_clear_slave_configs(ec_master_t *);
 void ec_master_clear_domains(ec_master_t *);
 int ec_master_thread_start(ec_master_t *, int (*)(void *), const char *);
@@ -136,7 +135,7 @@ void ec_master_find_dc_ref_clock(ec_master_t *);
 void ec_master_clear_device_stats(ec_master_t *);
 void ec_master_update_device_stats(ec_master_t *);
 void ec_master_nanosleep(const unsigned long);
-int ec_master_cached_sii_page_matches(const ec_master_t *,
+int ec_master_cached_sii_page_matches(unsigned int,
         const ec_sii_page_t *, uint32_t, uint32_t, uint32_t, uint32_t,
         uint16_t);
 static void sc_reset_task_kicker(struct irq_work *work);
@@ -216,6 +215,7 @@ int ec_master_init(ec_master_t *master, /**< EtherCAT master */
     master->slave_count = 0;
 
     INIT_LIST_HEAD(&master->sii_cache);
+    master->sii_cache_flush = 0;
 
     INIT_LIST_HEAD(&master->configs);
     INIT_LIST_HEAD(&master->domains);
@@ -486,6 +486,19 @@ void ec_master_clear_sii_cache(ec_master_t *master)
         list_del(&page->list);
         ec_sii_page_clear(page);
         kfree(page);
+    }
+}
+
+/****************************************************************************/
+
+/** Free the cached SII pages if ecrt_master_sii_caching() turned caching
+ * off. Runs in the master FSM, under master_sem.
+ */
+void ec_master_flush_sii_cache(ec_master_t *master)
+{
+    if (xchg(&master->sii_cache_flush, 0)) {
+        EC_MASTER_DBG(master, 1, "Clearing SII page cache.\n");
+        ec_master_clear_sii_cache(master);
     }
 }
 
@@ -2516,7 +2529,7 @@ void ec_master_request_op(
  * Returns non-zero if matching.
  */
 int ec_master_cached_sii_page_matches(
-        const ec_master_t *master, /**< EtherCAT master. */
+        unsigned int fields, /**< SII caching fields, read once. */
         const ec_sii_page_t *cached_page, /**< SII page. */
         uint32_t vendor_id,
         uint32_t product_code,
@@ -2524,31 +2537,27 @@ int ec_master_cached_sii_page_matches(
         uint32_t serial,
         uint16_t alias)
 {
-    if (!master->sii_caching) {
+    if (!fields) {
         return 0;
     }
 
-    if ((master->sii_caching & EC_SII_VENDOR) &&
-            cached_page->vendor_id != vendor_id) {
-        return 0;
-    }
-
-    if ((master->sii_caching & EC_SII_PRODUCT) &&
+    // A page describes one product: never serve it to another one.
+    if (cached_page->vendor_id != vendor_id ||
             cached_page->product_code != product_code) {
         return 0;
     }
 
-    if ((master->sii_caching & EC_SII_REVISION) &&
+    if ((fields & EC_SII_REVISION) &&
             cached_page->revision_number != revision) {
         return 0;
     }
 
-    if ((master->sii_caching & EC_SII_SERIAL) &&
+    if ((fields & EC_SII_SERIAL) &&
             (!serial || cached_page->serial_number != serial)) {
         return 0;
     }
 
-    if ((master->sii_caching & EC_SII_ALIAS) &&
+    if ((fields & EC_SII_ALIAS) &&
             (!alias || cached_page->alias != alias)) {
         return 0;
     }
@@ -2563,7 +2572,7 @@ int ec_master_cached_sii_page_matches(
  * Returns pointer to the cached page, or zero if nothing usable found.
  */
 ec_sii_page_t *ec_master_find_cached_sii_page(
-        const ec_master_t *master, /**< EtherCAT master. */
+        ec_master_t *master, /**< EtherCAT master. */
         uint32_t vendor_id,
         uint32_t product_code,
         uint32_t revision,
@@ -2571,9 +2580,15 @@ ec_sii_page_t *ec_master_find_cached_sii_page(
         uint16_t alias)
 {
     ec_sii_page_t *cached_page;
+    // read once: ecrt_master_sii_caching() may change it at any time
+    unsigned int fields = smp_load_acquire(&master->sii_caching);
+
+    // drop pages from before caching was turned off (and on again); mode
+    // first: a mode set after turning caching off implies the flag set
+    ec_master_flush_sii_cache(master);
 
     list_for_each_entry(cached_page, &master->sii_cache, list) {
-        if (ec_master_cached_sii_page_matches(master, cached_page,
+        if (ec_master_cached_sii_page_matches(fields, cached_page,
                     vendor_id, product_code, revision, serial, alias)) {
             return cached_page;
         }
@@ -2597,23 +2612,25 @@ int ec_master_cache_sii_page(
 {
     ec_sii_page_t *cached_page;
     int ret;
+    // read once: ecrt_master_sii_caching() may change it at any time
+    unsigned int fields = smp_load_acquire(&master->sii_caching);
 
-    if (!master->sii_caching) {
+    if (!fields) {
         return 0;
     }
 
-    if ((master->sii_caching & EC_SII_SERIAL) && !page->serial_number) {
+    if ((fields & EC_SII_SERIAL) && !page->serial_number) {
         // only caching non-zero serial numbers
         return 0;
     }
 
-    if ((master->sii_caching & EC_SII_ALIAS) && !page->alias) {
+    if ((fields & EC_SII_ALIAS) && !page->alias) {
         // not caching non-zero alias addresses
         return 0;
     }
 
     list_for_each_entry(cached_page, &master->sii_cache, list) {
-        if (ec_master_cached_sii_page_matches(master, cached_page,
+        if (ec_master_cached_sii_page_matches(fields, cached_page,
                     page->vendor_id, page->product_code,
                     page->revision_number, page->serial_number,
                     page->alias)) {
@@ -2639,6 +2656,7 @@ int ec_master_cache_sii_page(
     ret = ec_sii_page_copy(cached_page, page);
     if (ret) {
         EC_MASTER_ERR(master, "Failed to copy SII page!\n");
+        kfree(cached_page);
         return ret;
     }
 
@@ -3737,11 +3755,12 @@ int ecrt_master_sii_caching(ec_master_t *master,
 
     EC_MASTER_DBG(master, 1, "Setting SII caching fields to %u.\n",
             fields);
-    master->sii_caching = fields;
+    smp_store_release(&master->sii_caching, fields);
 
-    if (!master->sii_caching) {
-        EC_MASTER_DBG(master, 1, "Clearing SII page cache.\n");
-        ec_master_clear_sii_cache(master);
+    // the master FSM frees the pages under master_sem, which this
+    // rt_safe call must not take
+    if (!fields) {
+        smp_store_release(&master->sii_cache_flush, 1);
     }
 
     return 0;

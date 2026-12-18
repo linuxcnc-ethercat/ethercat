@@ -39,7 +39,9 @@
 
 /****************************************************************************/
 
-#define EC_NUM_SII_IDENT_WORDS (8) // vendor/product/revision/serial
+/** SII header words read before the cache lookup: the config area (with
+ * alias and checksum), vendor, product, revision and serial. */
+#define EC_NUM_SII_IDENT_WORDS (16)
 
 /****************************************************************************/
 
@@ -62,9 +64,9 @@ struct ec_fsm_slave_scan
 
     ec_fsm_sii_t fsm_sii; /**< SII state machine. */
 
-    uint8_t sii_ident[EC_NUM_SII_IDENT_WORDS * 2]; /**< Temporary storage for
-                                                     slave identification
-                                                     objects. */
+    uint8_t sii_ident[EC_NUM_SII_IDENT_WORDS * 2]; /**< SII header words
+                                                     0x00-0x0F of the slave
+                                                     being scanned. */
 };
 
 /****************************************************************************/

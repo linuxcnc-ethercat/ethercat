@@ -227,6 +227,9 @@ void ec_fsm_master_state_start(
 
     fsm->idle = 1;
 
+    // caching was turned off (ecrt_master_sii_caching())
+    ec_master_flush_sii_cache(master);
+
     // check for emergency requests
     if (!list_empty(&master->emerg_reg_requests)) {
         ec_reg_request_t *request;
@@ -481,6 +484,11 @@ int ec_fsm_master_action_process_sii(
                 ec_sii_write_request_t, list);
         list_del_init(&request->list); // dequeue
         request->state = EC_INT_REQUEST_BUSY;
+
+        // The write changes the SII of this slave, also if it fails half
+        // way, and a cached page of its type would hide that: drop the
+        // cache, the next scan reads the SII again.
+        ec_master_clear_sii_cache(master);
 
         // slave could be on the backup link, so before setting the SII
         // assignment or starting to process the request, set the device

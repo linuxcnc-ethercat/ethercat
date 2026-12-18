@@ -6,6 +6,15 @@ export DH_VERBOSE = 1
 DEB_VERSION := $(shell dpkg-parsechangelog -SVersion | sed -e 's/^[0-9]*://' -e 's/-.*//')
 DKMS_SRC := $(CURDIR)/debian/ethercat-dkms/usr/src/ethercat-$(DEB_VERSION)
 
+DEB_HOST_ARCH ?= $(shell dpkg --print-architecture)
+X86_ARCHES := i386 i486 i586 i686 amd64 x86 x86_64
+
+ifneq (,$(filter $(X86_ARCHES),$(DEB_HOST_ARCH)))
+	CYCLES_FLAG := --enable-cycles
+else
+	CYCLES_FLAG := --disable-cycles
+endif
+
 %:
 	dh $@
 
@@ -29,7 +38,7 @@ override_dh_auto_configure:
 		--disable-kernel \
 		--disable-8139too \
 		--disable-eoe \
-		--enable-cycles \
+		$(CYCLES_FLAG) \
 		--enable-hrtimer \
 		--disable-rtdm \
 		--disable-debug-if \

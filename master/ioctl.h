@@ -47,7 +47,7 @@
  *
  * Increment this when changing the ioctl interface!
  */
-#define EC_IOCTL_VERSION_MAGIC 38
+#define EC_IOCTL_VERSION_MAGIC 39
 
 // Command-line tool
 // NOLINTBEGIN(whitespace/line_length)
@@ -164,6 +164,7 @@
 #define EC_IOCTL_SET_SEND_INTERVAL     EC_IOW(0x66, size_t)
 #define EC_IOCTL_SII_CACHING           EC_IOW(0x67, uint32_t)
 #define EC_IOCTL_SC_PDO_MODE           EC_IOW(0x68, ec_ioctl_config_t)
+#define EC_IOCTL_MASTER_SCAN_PROGRESS  EC_IOR(0x69, ec_master_scan_progress_t)
 // NOLINTEND
 
 /****************************************************************************/

@@ -2156,6 +2156,33 @@ static ATTRIBUTES int ec_ioctl_master_state(
 
 /****************************************************************************/
 
+/** Get the network scan progress.
+ *
+ * Does not take any lock, so it can be called from realtime context.
+ *
+ * \return Zero on success, otherwise a negative error code.
+ */
+static ATTRIBUTES int ec_ioctl_master_scan_progress(
+        ec_master_t *master, /**< EtherCAT master. */
+        void *arg, /**< ioctl() argument. */
+        ec_ioctl_context_t *ctx /**< Private data structure of file handle. */
+        )
+{
+    ec_master_scan_progress_t data;
+    int ret;
+
+    ret = ecrt_master_scan_progress(master, &data);
+    if (ret)
+        return ret;
+
+    if (ec_copy_to_user((void __user *) arg, &data, sizeof(data), ctx))
+        return -EFAULT;
+
+    return 0;
+}
+
+/****************************************************************************/
+
 /** Get the link state.
  *
  * \return Zero on success, otherwise a negative error code.
@@ -4976,6 +5003,9 @@ static long ec_ioctl_both(
             break;
         case EC_IOCTL_MASTER_LINK_STATE:
             ret = ec_ioctl_master_link_state(master, arg, ctx);
+            break;
+        case EC_IOCTL_MASTER_SCAN_PROGRESS:
+            ret = ec_ioctl_master_scan_progress(master, arg, ctx);
             break;
         case EC_IOCTL_SDO_REQUEST_TIMEOUT:
             if (!ctx->writable) {

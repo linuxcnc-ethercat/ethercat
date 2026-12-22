@@ -1124,7 +1124,7 @@ void ec_fsm_slave_scan_enter_pdos(
     const ec_slave_config_t *sc;
 
     // Look up a not-yet-attached configuration for this slave (attaching
-    // only happens after the whole bus has been scanned) to find out if
+    // only happens after the whole network has been scanned) to find out if
     // the application requested non-default PDO scanning behavior.
     if ((sc = ec_master_find_config_for_slave(slave->master, slave))) {
         assign_mode = sc->pdo_assign_mode;

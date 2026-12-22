@@ -1505,12 +1505,12 @@ EC_PUBLIC_API int ecrt_slave_config_watchdog(
  * from resp. written to it via CoE.
  *
  * By default (i. e. if this method is not called), a slave's PDO
- * assignment and PDO configuration are both read via CoE while the bus is
- * scanned, and are both unconditionally (re-)written via CoE every time
+ * assignment and PDO configuration are both read via CoE while the network
+ * is scanned, and are both unconditionally (re-)written via CoE every time
  * the slave is configured (e. g. after a state change or reconnect). For
  * slaves with a fixed or otherwise well-known PDO structure, this can be
  * relaxed independently for the assignment and the configuration, to save
- * mailbox round trips during bus scanning and/or slave configuration.
+ * mailbox round trips during network scanning and/or slave configuration.
  *
  * If \a assign_mode resp. \a config_mode is EC_PDO_MODE_FIXED or
  * EC_PDO_MODE_WRITE, the corresponding aspect is not read from the slave
@@ -1525,18 +1525,18 @@ EC_PUBLIC_API int ecrt_slave_config_watchdog(
  * assignment (which PDOs exist), since the master must know a PDO's index
  * before it can query its entries. Therefore, whenever \a config_mode is
  * EC_PDO_MODE_READ_WRITE or EC_PDO_MODE_WRITE_IF_DIFFERENT, the PDO
- * assignment is read while scanning the bus as well, regardless of \a
+ * assignment is read while scanning the network as well, regardless of \a
  * assign_mode. This is harmless, but means that the mailbox traffic saved
  * by choosing EC_PDO_MODE_FIXED or EC_PDO_MODE_WRITE for \a assign_mode is
  * not realized in that particular combination.
  *
- * \attention Because bus scanning happens before slave configurations are
+ * \attention Because network scanning happens before slave configurations are
  * attached to their slaves, a non-default \a assign_mode or \a
  * config_mode is only guaranteed to take effect for the scanning of a
  * slave if this method is called (i. e. the slave configuration is
  * created via ecrt_master_slave_config()) before that slave is scanned
  * for the first time. Otherwise, the scan falls back to the default
- * (reading) behavior for that particular scan; a subsequent bus rescan
+ * (reading) behavior for that particular scan; a subsequent network rescan
  * (e. g. via the "ethercat rescan" command) will pick up the configured
  * mode.
  *

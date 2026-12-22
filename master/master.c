@@ -2075,7 +2075,7 @@ const ec_slave_t *ec_master_find_slave_const(
  *
  * Unlike ec_slave_config_attach(), this does not actually attach the
  * configuration; it just looks one up by alias/position (and, if given,
- * matching vendor ID/product code), which also works before the bus scan
+ * matching vendor ID/product code), which also works before the network scan
  * has completed and configurations have been attached to their slaves.
  *
  * \return The matching slave configuration, or \a NULL, if none matches.

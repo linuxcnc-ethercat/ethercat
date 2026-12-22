@@ -537,7 +537,7 @@ void CommandConfig::listConfigs(
 
 /****************************************************************************/
 
-/** Lists the bus configuration as JSON.
+/** Lists the network configuration as JSON.
  */
 void CommandConfig::showConfigsJson(
         MasterDevice &m,

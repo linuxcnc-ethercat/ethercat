@@ -68,9 +68,9 @@ string CommandCache::helpString(const string &binaryBaseName) const
         << "  8 - Use serial number" << endl
         << " 16 - Use alias address" << endl
         << endl
-        << "Example: 'ethercat cache 31' enables caching based on all" << endl
-        << "  five fields (1+2+4+8+16=31)." << endl
-        << "Example: 'ethercat cache 0' disables SII caching." << endl
+        << "Example: 'ethercat sii_caching 31' enables caching based" << endl
+        << "  on all five fields (1+2+4+8+16=31)." << endl
+        << "Example: 'ethercat sii_caching 0' disables SII caching." << endl
         << endl
         << "Arguments:" << endl
         << "  FIELDS  Decimal number representing the caching fields." << endl

@@ -2450,6 +2450,20 @@ to make all that possible.
 
 % TODO --master
 
+\subsection{JSON Output}
+\label{sec:json}
+
+For further processing by other programs, the commands \lstinline+config+,
+\lstinline+data+, \lstinline+domains+, \lstinline+master+, \lstinline+pdos+,
+\lstinline+sdos+ and \lstinline+slaves+ can output their information in JSON
+format, if the global option \lstinline+--json+ (or \lstinline+-j+) is given:
+
+\begin{lstlisting}
+$ `\textbf{ethercat slaves --json}`
+\end{lstlisting}
+
+%------------------------------------------------------------------------------
+
 \subsection{Character Devices}
 \label{sec:cdev}
 
@@ -2645,6 +2659,27 @@ device is necessary (see \autoref{sec:cdev}).
 
 The SII contents will be checked for validity and then sent to the slave. The
 write operation may take a few seconds.
+
+%------------------------------------------------------------------------------
+
+\subsection{SII Caching}
+\label{sec:sii-caching}
+
+Reading the SII contents of all slaves takes a major part of the time needed
+for scanning the network. If several slaves of the same type are present, the
+master can read the SII contents only once and re-use them for the other
+slaves. The caching method is a bit-field that determines, which identity
+fields have to match, so that cached contents are used. Vendor ID and product
+code are always compared. A value of zero disables caching, which is the
+default. A typical value is 7 (vendor ID, product code and revision number).
+
+The start-up value for all masters can be set with the
+\lstinline+SII_CACHING+ variable in the sysconfig file (see
+\autoref{sec:sysconfig}), or via the \lstinline+sii_caching+ parameter of the
+master module. During runtime, it can be changed by the application with
+\lstinline+ecrt_master_sii_caching()+, or with the command below:
+
+\lstinputlisting[basicstyle=\ttfamily\footnotesize]{external/ethercat_sii_caching}
 
 %------------------------------------------------------------------------------
 
@@ -2868,7 +2903,7 @@ pristine application.
 
 The fake library functions an usage is documented in Doxygen~\cite{doxygen}
 and the most recent version can be found online:
-\url{https://docs.etherlab.org/ethercat/1.6/doxygen/libfakeethercat.html}
+\url{https://docs.etherlab.org/ethercat/1.7/doxygen/libfakeethercat.html}
 
 %------------------------------------------------------------------------------
 
@@ -3320,6 +3355,11 @@ interface) & \\
 
 \lstinline+--with-devices+ & Number of Ethernet devices for redundant
 operation ($>1$ switches redundancy on) & 1\\
+
+\lstinline+--enable-examples+ & Build the example modules & yes\\
+
+\lstinline+--enable-package-metadata+ & Embed an ELF package note into the
+libraries and the command-line tool & yes, if supported\\
 
 \lstinline+--with-tx-ring-size+ & Number of transmit socket buffers per
 Ethernet device. Must be at least the number of frames sent per cycle & 8\\

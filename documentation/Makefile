@@ -28,6 +28,7 @@ COMMANDS := \
 	reg_write \
 	rescan \
 	sdos \
+	sii_caching \
 	sii_read \
 	sii_write \
 	slaves \

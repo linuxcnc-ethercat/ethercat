@@ -9,6 +9,10 @@
   - Added SII caching functionality with the kernel module parameter
     `sii_caching`, the configuration variable `SII_CACHING` and the API
     method `ecrt_master_sii_caching()`.
+  - The command-line tool supports JSON output (`--json`) for the commands
+    `config`, `data`, `domains`, `master`, `pdos`, `sdos` and `slaves`.
+  - Process data of a sync manager that exceed the maximum datagram size
+    are split into several datagrams.
   - `ethercat foe_read` honors `--output-file`.
 - Reworked the mailbox handling to support multiple mailbox protocols per
   slave:
@@ -25,6 +29,9 @@
   - Protected `rec_size` calculation in FoE.
   - Check for malicious EoE frame details.
 - Distributed clocks:
+  - `ecrt_master_select_reference_clock()` takes effect immediately and
+    re-calculates the transmission delays relative to the selected clock.
+  - Warn if DC slaves are located in front of the reference clock.
   - Pre-fill the DC sync datagram with the application time, so that DC
     slaves in front of the reference clock are no longer disturbed by a
     zero system time.
@@ -47,6 +54,14 @@
     the buffers to DMA without copying, so more than two frames per cycle
     could be corrupted. A warning is emitted once if a cycle sends more
     frames than the ring holds.
+  - Fixed segmented SDO download: If an emergency (or an EoE frame with
+    EoE disabled) was received while waiting for a download segment
+    response, the FSM continued with the wrong state.
+  - Read the mailbox sizes also for slaves without CoE, so that SoE, FoE
+    and EoE work after a re-scan in operation phase.
+  - Return the SoE error code to userspace if a request failed.
+- Command-line tool:
+  - Heuristic decoding of strings originating from SII and CoE.
 - Userspace library:
   - The EoE IP functions are exported also with `--disable-eoe` and return
     `-EOPNOTSUPP` there.
@@ -54,9 +69,9 @@
 - Fake library:
   - The PDOs of a sync manager are packed bitwise in the domain (like the
     real master) instead of padding each PDO to full bytes. Applications
-    can now use pointer arithmetic over consecutive bit-sized PDOs
-    The RtIPC interface to simulators is unchanged: there is
-    still one byte-aligned variable per PDO.
+    can now use pointer arithmetic over consecutive bit-sized PDOs.
+    The RtIPC interface to simulators is unchanged: there is still one
+    byte-aligned variable per PDO.
   - The domain layout follows the PDO assignment order (like the real
     master) instead of the ascending PDO index. Offsets change for
     configurations with a non-ascending PDO order; applications using the
@@ -69,6 +84,11 @@
     the sync manager is mapped into the domain.
   - Built with `-std=c++11` to support older compilers.
 - Device drivers:
+  - Added native drivers for kernel 6.18: 8139too, e100, e1000, e1000e,
+    genet, igb, igc, r8169 and stmmac / dwmac-intel.
+  - Added igb and igc for kernel 6.8.
+  - e1000e: Fixed the receiver hanging after a link loss.
+  - igc, stmmac: Fixed build with SUSE kernel 6.12 (Leap 16.1).
   - Added macb (Cadence GEM / RP1) driver for kernel 6.18, improved its
     performance and made its RX path allocation-free to avoid receive
     latency spikes under host memory pressure. Included it in the device
@@ -81,11 +101,16 @@
     only.
   - genet (6.18): Fixed the default RX ring index.
   - generic: `kernel_bind()` compatibility with Linux 6.18.57 and later.
+  - generic: Send frames non-blocking.
 - Kernel compatibility:
   - Use `strscpy` instead of the deprecated `strncpy` in kernel space,
     with a fallback for Linux < 4.2.
   - Adapted debug ring to kernel 5.6+ time API changes.
 - Build:
+  - Added `--enable-examples` to select whether to build the example
+    modules (default: yes).
+  - Added `--enable-package-metadata` to embed an ELF package note into
+    the libraries and the tool (default: yes, if supported).
   - Clang build fixes.
   - Support Python < 3.5 in `create_driver_table.py`.
 - Development and CI:
@@ -98,6 +123,63 @@
   - Added a test build for kernel 6.18.
   - Added GitLab issue and merge request templates and contribution rules
     for AI-assisted changes.
+
+## Version 1.6.14
+
+- Fixed segmented SDO download: If an emergency (or an EoE frame with
+  EoE disabled) was received while waiting for a download segment
+  response, the FSM continued with the wrong state.
+- Fixed error handling of `ec_slave_mbox_fetch()` in the VoE handler.
+- Fixed setting the wrong request's state on EoE cleanup.
+- Library: Always export the `ecrt_slave_config_eoe_*()` functions;
+  they return `-EOPNOTSUPP` when EoE is disabled. This fixes linking
+  with lld and `--disable-eoe`.
+- Adapted the generic driver to the `kernel_bind()` API change in
+  Linux 6.18.57.
+- Fixed igc and stmmac drivers for SUSE Linux Enterprise / openSUSE
+  Leap 16.1 kernel 6.12 (SLFO 1.3 backports).
+- ccat: Include `suse_version.h` only for kernels >= 5.14.
+- Build dwmac-intel only on x86.
+- Build fake library with `-std=c++11` to support older compilers.
+
+## Version 1.6.13
+
+- Made the macb (Cadence GEM) EtherCAT RX path allocation-free to
+  avoid receive latency spikes under host memory pressure.
+- Included macb in the device driver table and fixed a
+  `CONFIG_MACB_USE_HWSTAMP` build issue.
+- Use `strscpy` instead of the deprecated `strncpy` in kernel space,
+  with a fallback for Linux < 4.2.
+- Added a test build for kernel 6.18.
+- Improved `ecrt_slave_config_dc()` documentation.
+- Adopted the CPPlint configuration of stable-1.7, fixed CPPlint
+  complaints and added exceptions for device drivers.
+- Use an own pre-commit container with cache in CI.
+
+## Version 1.6.12
+
+- Backported CCAT fixes from Beckhoff
+
+## Version 1.6.11
+
+- Protect datagram receiving mechanism against re-ordering
+- Prevent creating datagrams that are too large for one frame
+- Reacted to stmmac API changed during Linux 6.12
+- Adapted debug ring to kernel 5.6+ time API changes
+- Use str.read() to read into char* (deprecated in C++20)
+- Unload `ec_bhf` before loading CCAT
+- Added cpplint checks in pre-commit and CI tests.
+- Improved and formatted markdown documents and added pre-commit checks
+
+## Version 1.6.10
+
+- Added RasPi 5 macb (Cadence GEM / RP1) driver for kernel 6.18.
+- Added igb and igc for kernel 6.8
+- Security fixes against malicious subdevices
+  - Protected `rec_size` calculation in FoE.
+  - Check for malicious EoE frame details.
+- Avoid writing invalid MAC onto r8169 NIC on removal
+- Fixed insufficient re-allocation of SoE request buffer.
 
 ## Version 1.6.9
 

@@ -34,13 +34,15 @@
 #include "../devices/ecdev.h"
 #include "globals.h"
 
-/**
- * Size of the transmit ring.
- * This memory ring is used to transmit frames. It is necessary to use
- * different memory regions, because otherwise the network device DMA could
- * send the same data twice, if it is called twice.
+/* The size of the transmit ring, EC_TX_RING_SIZE, is set at configure time
+ * (--with-tx-ring-size). The ring is used to transmit frames. It is
+ * necessary to use different memory regions, because most network drivers
+ * hand the socket buffer to the DMA engine without copying it, so a buffer
+ * must not be overwritten before the hardware has sent it.
  */
-#define EC_TX_RING_SIZE 16
+#ifndef EC_TX_RING_SIZE
+#error EC_TX_RING_SIZE not defined. Please re-run configure.
+#endif
 
 #ifdef EC_DEBUG_IF
 #include "debug.h"
@@ -85,6 +87,9 @@ struct ec_device
     uint8_t link_state; /**< device link state */
     struct sk_buff *tx_skb[EC_TX_RING_SIZE]; /**< transmit skb ring */
     unsigned int tx_ring_index; /**< last ring entry used to transmit */
+    unsigned int tx_ring_warned; /**< A warning about too many frames per
+                                   cycle for the transmit ring was
+                                   emitted. */
 #ifdef EC_HAVE_CYCLES
     cycles_t cycles_poll; /**< cycles of last poll */
 #endif

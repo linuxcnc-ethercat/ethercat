@@ -1493,6 +1493,32 @@ AC_DEFINE_UNQUOTED([EC_MAX_NUM_DEVICES], $devices,
     [Max. number of Ethernet devices per master])
 
 #-----------------------------------------------------------------------------
+# Transmit ring size
+#-----------------------------------------------------------------------------
+
+AC_ARG_WITH([tx-ring-size],
+    AS_HELP_STRING([--with-tx-ring-size=<NUMBER>],
+                   [Number of transmit buffers per device [default=8]]),
+    [
+        txringsize=[$withval]
+    ],
+    [
+        txringsize=8
+    ]
+)
+
+AC_MSG_CHECKING([for transmit ring size])
+
+if ! test "${txringsize}" -ge 2 2>/dev/null; then
+    AC_MSG_ERROR([Transmit ring size must be a number >= 2!])
+fi
+
+AC_MSG_RESULT([$txringsize])
+
+AC_DEFINE_UNQUOTED([EC_TX_RING_SIZE], $txringsize,
+    [Number of transmit socket buffers per Ethernet device])
+
+#-----------------------------------------------------------------------------
 # SII assignment
 #-----------------------------------------------------------------------------
 

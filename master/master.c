@@ -1159,6 +1159,17 @@ void ec_master_send_datagrams(
     }
     while (more_datagrams_waiting);
 
+    if (unlikely(frame_count > EC_TX_RING_SIZE &&
+                !master->devices[device_index].tx_ring_warned)) {
+        master->devices[device_index].tx_ring_warned = 1;
+        EC_MASTER_WARN(master, "Sent %u frames in one cycle on %s device,"
+                " but the transmit ring has only %u buffers. Frames may"
+                " be corrupted. Consider re-configuring with"
+                " --with-tx-ring-size. This warning is only shown once.\n",
+                frame_count, ec_device_names[device_index != 0],
+                EC_TX_RING_SIZE);
+    }
+
 #ifdef EC_HAVE_CYCLES
     if (unlikely(master->debug_level > 1)) {
         cycles_end = get_cycles();

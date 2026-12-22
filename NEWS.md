@@ -42,6 +42,11 @@
   - Redundancy: Send SDO, SoE, FoE, EoE, VoE and SII write requests via
     the device the slave is reachable through, so that slaves behind a
     ring break can still be accessed.
+  - Enlarged the transmit ring from 2 to 8 socket buffers and made its
+    size configurable with `--with-tx-ring-size`. Most native drivers pass
+    the buffers to DMA without copying, so more than two frames per cycle
+    could be corrupted. A warning is emitted once if a cycle sends more
+    frames than the ring holds.
 - Userspace library:
   - The EoE IP functions are exported also with `--disable-eoe` and return
     `-EOPNOTSUPP` there.

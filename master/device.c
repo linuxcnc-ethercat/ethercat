@@ -82,6 +82,7 @@ int ec_device_init(
         device->tx_skb[i] = NULL;
     }
     device->tx_ring_index = 0;
+    device->tx_ring_warned = 0;
 #ifdef EC_HAVE_CYCLES
     device->cycles_poll = 0;
 #endif

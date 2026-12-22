@@ -3321,6 +3321,9 @@ interface) & \\
 \lstinline+--with-devices+ & Number of Ethernet devices for redundant
 operation ($>1$ switches redundancy on) & 1\\
 
+\lstinline+--with-tx-ring-size+ & Number of transmit socket buffers per
+Ethernet device. Must be at least the number of frames sent per cycle & 8\\
+
 \lstinline+--with-systemdsystemunitdir+ & Systemd unit directory ("no"
 disables service file installation)
 & auto \\

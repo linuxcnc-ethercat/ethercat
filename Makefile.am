@@ -63,6 +63,7 @@ EXTRA_DIST = \
 	CodingStyle.md \
 	FEATURES.md \
 	INSTALL.md \
+	NEWS.md \
 	README.EoE \
 	README.md \
 	ethercat.spec

@@ -30,6 +30,9 @@ libfakeethercat_la_SOURCES = \
 noinst_HEADERS = \
 	fakeethercat.h
 
+EXTRA_DIST = \
+	README.md
+
 libfakeethercat_la_CXXFLAGS = \
 	-std=c++11 \
 	-fno-strict-aliasing \

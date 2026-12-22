@@ -32,7 +32,7 @@ make
 ```
 
 The PDF is automatically held up-to-date and can be [downloaded from
-GitLab](https://gitlab.com/etherlab.org/ethercat/-/jobs/artifacts/stable-1.6/raw/pdf/ethercat_doc.pdf?job=pdf).
+GitLab](https://gitlab.com/etherlab.org/ethercat/-/jobs/artifacts/stable-1.7/raw/pdf/ethercat_doc.pdf?job=pdf).
 
 ### Doxygen
 
@@ -46,7 +46,7 @@ make doc
 ```
 
 An up-to-date Doxygen output can be found on
-[docs.etherlab.org](https://docs.etherlab.org/ethercat/1.6/doxygen/index.html).
+[docs.etherlab.org](https://docs.etherlab.org/ethercat/1.7/doxygen/index.html).
 
 ## Requirements
 
@@ -58,7 +58,7 @@ the EtherCAT master.
 ### Hardware requirements
 
 A table of supported hardware can be found at
-[docs.etherlab.org](https://docs.etherlab.org/ethercat/1.6/doxygen/devicedrivers.html).
+[docs.etherlab.org](https://docs.etherlab.org/ethercat/1.7/doxygen/devicedrivers.html).
 
 ## Building and installing
 

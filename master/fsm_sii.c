@@ -191,12 +191,16 @@ static void ec_fsm_sii_prepare_read_check(
         ec_datagram_t *datagram /**< Datagram to use. */
         )
 {
+    /* 0x0502..0x050F: control/status (2 bytes), address (4 bytes) and
+     * up to 8 data bytes (4 words). Slaves with 0x0502.6 set read 4 words
+     * per command; fetching only 10 bytes would leave the upper 2 words
+     * stale while the scan still advances by 4 words. */
     switch (fsm->mode) {
         case EC_FSM_SII_USE_INCREMENT_ADDRESS:
-            ec_datagram_aprd(datagram, fsm->slave->ring_position, 0x502, 10);
+            ec_datagram_aprd(datagram, fsm->slave->ring_position, 0x502, 14);
             break;
         case EC_FSM_SII_USE_CONFIGURED_ADDRESS:
-            ec_datagram_fprd(datagram, fsm->slave->station_address, 0x502, 10);
+            ec_datagram_fprd(datagram, fsm->slave->station_address, 0x502, 14);
             break;
     }
 
@@ -319,7 +323,7 @@ void ec_fsm_sii_state_read_fetch(
 
 #ifdef SII_DEBUG
     EC_SLAVE_DBG(fsm->slave, 0, "checking SII read state:\n");
-    ec_print_data(fsm->datagram->data, 10);
+    ec_print_data(fsm->datagram->data, 14);
 #endif
 
     if (EC_READ_U8(fsm->datagram->data + 1) & 0x20) {

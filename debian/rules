@@ -5,6 +5,7 @@ export DH_VERBOSE = 1
 
 DEB_VERSION := $(shell dpkg-parsechangelog -SVersion | sed -e 's/^[0-9]*://' -e 's/-.*//')
 DKMS_SRC := $(CURDIR)/debian/ethercat-dkms/usr/src/ethercat-$(DEB_VERSION)
+DEB_HOST_ARCH_CPU := $(shell dpkg-architecture -qDEB_HOST_ARCH_CPU)
 
 %:
 	dh $@
@@ -12,8 +13,9 @@ DKMS_SRC := $(CURDIR)/debian/ethercat-dkms/usr/src/ethercat-$(DEB_VERSION)
 override_dh_auto_configure:
 	./bootstrap
 	# Feature set chosen to match .buildconfig in the reference build
-	# (drivers: generic + igc, no EoE, cycles + hrtimer on, sii-assign
-	# and rt-syslog + wildcards on, no RTDM/TTY/ccat/regalias).
+	# (drivers: generic + igc, no EoE, cycles on x86 and off elsewhere
+	# since cpu_khz is x86-only, hrtimer on, sii-assign and rt-syslog +
+	# wildcards on, no RTDM/TTY/ccat/regalias).
 	# --disable-kernel builds only the userspace parts here; the kernel
 	# modules are rebuilt from the DKMS source at install time with the
 	# same flags (see debian/dkms.conf).
@@ -29,7 +31,7 @@ override_dh_auto_configure:
 		--disable-kernel \
 		--disable-8139too \
 		--disable-eoe \
-		--enable-cycles \
+		$(if $(filter amd64 i386,$(DEB_HOST_ARCH_CPU)),--enable-cycles,--disable-cycles) \
 		--enable-hrtimer \
 		--disable-rtdm \
 		--disable-debug-if \

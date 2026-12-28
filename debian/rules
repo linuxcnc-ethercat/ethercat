@@ -12,7 +12,7 @@ DKMS_SRC := $(CURDIR)/debian/ethercat-dkms/usr/src/ethercat-$(DEB_VERSION)
 override_dh_auto_configure:
 	./bootstrap
 	# Feature set chosen to match .buildconfig in the reference build
-	# (drivers: generic + igc, no EoE, cycles + hrtimer on, sii-assign
+	# (drivers: generic + igc, no EoE, cycles off (x86-only cpu_khz), hrtimer on, sii-assign
 	# and rt-syslog + wildcards on, no RTDM/TTY/ccat/regalias).
 	# --disable-kernel builds only the userspace parts here; the kernel
 	# modules are rebuilt from the DKMS source at install time with the
@@ -29,7 +29,7 @@ override_dh_auto_configure:
 		--disable-kernel \
 		--disable-8139too \
 		--disable-eoe \
-		--enable-cycles \
+		--disable-cycles \
 		--enable-hrtimer \
 		--disable-rtdm \
 		--disable-debug-if \

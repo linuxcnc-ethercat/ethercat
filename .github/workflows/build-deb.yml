@@ -206,6 +206,23 @@ jobs:
       - name: Build
         run: make -j"$(nproc)" all modules
 
+      - name: Build modules with packaging dkms.conf flags
+        run: |
+          set -euo pipefail
+          kernel_dir="/tmp/linux-$KERNEL_VERSION"
+          kernelver="$KERNEL_VERSION"
+          make clean || true
+          source debian/dkms.conf
+          flags=()
+          read -r -a words <<< "${MAKE[0]}"
+          for w in "${words[@]}"; do
+              if [[ "$w" == --* && "$w" != --with-linux-dir=* ]]; then
+                  flags+=("$w")
+              fi
+          done
+          ./configure --with-linux-dir="$kernel_dir" "${flags[@]}"
+          make -j"$(nproc)" modules KBUILD_MODPOST_WARN=1
+
   kernel-6-18-clang:
     name: Linux 6.18 (Clang)
     runs-on: ubuntu-latest

@@ -206,6 +206,44 @@ jobs:
       - name: Build
         run: make -j"$(nproc)" all modules
 
+  dkms-packaging-arm64:
+    name: DKMS packaging build (ARM64)
+    runs-on: ubuntu-24.04-arm
+    container:
+      image: debian:trixie
+    steps:
+      - name: Install build dependencies and arm64 headers
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          echo 'Acquire::Retries "10";' > /etc/apt/apt.conf.d/80-retries
+          apt-get update
+          apt-get install -y --no-install-recommends \
+              build-essential autoconf automake libtool pkg-config \
+              dkms kmod git ca-certificates linux-headers-arm64
+
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Build modules with DKMS using packaged dkms.conf
+        shell: bash
+        run: |
+          set -euo pipefail
+          hdr_dir=$(find /usr/src -maxdepth 1 -type d -name 'linux-headers-*-arm64' | sort -V | tail -n1)
+          kernelver=$(basename "$hdr_dir" | sed -e 's/^linux-headers-//' -e 's/-arm64$//')
+          test -n "$kernelver"
+          mkdir -p "/lib/modules/$kernelver"
+          ln -sfn "$hdr_dir" "/lib/modules/$kernelver/build"
+
+          mkdir -p "/usr/src/ethercat-ci"
+          cp -a . /usr/src/ethercat-ci
+          sed 's/#MODULE_VERSION#/ci/' debian/dkms.conf \
+              > /usr/src/ethercat-ci/dkms.conf
+          dkms add -m ethercat -v ci
+          dkms build -m ethercat -v ci -k "$kernelver"
+          test -n "$(find "/var/lib/dkms/ethercat/ci/$kernelver" -name ec_master.ko -print -quit)"
+          dkms status -m ethercat -v ci -k "$kernelver"
+
   release:
     name: Attach debs to GitHub release
     needs: build

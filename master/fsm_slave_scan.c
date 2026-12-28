@@ -106,6 +106,7 @@ void ec_fsm_slave_scan_init(
     fsm->datagram = NULL;
     fsm->fsm_slave_config = fsm_slave_config;
     fsm->fsm_pdo = fsm_pdo;
+    fsm->scan_restarts = 0;
 
     // init sub state machines
     ec_fsm_sii_init(&fsm->fsm_sii);

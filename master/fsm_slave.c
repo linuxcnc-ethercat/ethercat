@@ -32,12 +32,18 @@
 
 #include "fsm_slave.h"
 
+/** Maximum full scan restarts when a failed scan produced no identity. */
+#define EC_SLAVE_SCAN_RESTARTS 4
+/** Backoff in ms before restarting a failed scan without identity. */
+#define EC_SLAVE_SCAN_RETRY_MS 200
+
 /****************************************************************************/
 
 void ec_fsm_slave_state_idle(ec_fsm_slave_t *, ec_datagram_t *);
 void ec_fsm_slave_state_ready(ec_fsm_slave_t *, ec_datagram_t *);
 int ec_fsm_slave_action_scan(ec_fsm_slave_t *, ec_datagram_t *);
 void ec_fsm_slave_state_scan(ec_fsm_slave_t *, ec_datagram_t *);
+void ec_fsm_slave_state_scan_retry(ec_fsm_slave_t *, ec_datagram_t *);
 void ec_fsm_slave_state_acknowledge(ec_fsm_slave_t *, ec_datagram_t *);
 void ec_fsm_slave_state_config(ec_fsm_slave_t *, ec_datagram_t *);
 int ec_fsm_slave_action_process_sdo(ec_fsm_slave_t *, ec_datagram_t *);
@@ -263,6 +269,31 @@ void ec_fsm_slave_state_scan(
         return;
     }
 
+    /* A failed scan that never read the vendor id used to clear
+     * scan_required and leave error_flag set, so the master FSM stopped
+     * waiting and went on with an unidentified slave that was never
+     * scanned again. Restart a few times before giving up on it. Keep
+     * scan_required set and error_flag clear during the retry so the
+     * master FSM keeps waiting for this slave. */
+    if (!ec_fsm_slave_scan_success(&fsm->fsm_slave_scan)
+            && !slave->sii.vendor_id
+            && fsm->fsm_slave_scan.scan_restarts < EC_SLAVE_SCAN_RESTARTS) {
+        fsm->fsm_slave_scan.scan_restarts++;
+        slave->error_flag = 0;
+        slave->scan_required = 1;
+        EC_SLAVE_WARN(slave, "Scan found no slave identity, retry %u/%u"
+                " in %u ms.\n", fsm->fsm_slave_scan.scan_restarts,
+                EC_SLAVE_SCAN_RESTARTS, EC_SLAVE_SCAN_RETRY_MS);
+        fsm->fsm_slave_scan.scan_jiffies_start = jiffies;
+        fsm->state = ec_fsm_slave_state_scan_retry;
+        datagram->state = EC_DATAGRAM_UNUSED;
+        return;
+    }
+
+    if (ec_fsm_slave_scan_success(&fsm->fsm_slave_scan)) {
+        fsm->fsm_slave_scan.scan_restarts = 0;
+    }
+
     // Assume mailbox data is valid even when scanning skipped the
     // clear-mailbox state.
     slave->valid_mbox_data = 1;
@@ -286,6 +317,32 @@ void ec_fsm_slave_state_scan(
     // starting configuration.
     slave->scan_required = 0;
     fsm->state = ec_fsm_slave_state_idle;
+}
+
+/****************************************************************************/
+
+/** Slave state: SCAN RETRY.
+ *
+ * Backs off after a failed scan with unknown identity and restarts the
+ * scan from its start state. Consumes no ring slot while backing off.
+ */
+void ec_fsm_slave_state_scan_retry(
+        ec_fsm_slave_t *fsm, /**< Slave state machine. */
+        ec_datagram_t *datagram /**< Datagram to use. */
+        )
+{
+    unsigned long diff_ms =
+        (jiffies - fsm->fsm_slave_scan.scan_jiffies_start) * 1000 / HZ;
+
+    datagram->state = EC_DATAGRAM_UNUSED;
+
+    if (diff_ms < EC_SLAVE_SCAN_RETRY_MS) {
+        return;
+    }
+
+    ec_fsm_slave_scan_start(&fsm->fsm_slave_scan);
+    fsm->state = ec_fsm_slave_state_scan;
+    fsm->state(fsm, datagram);
 }
 
 /****************************************************************************/

@@ -1,3 +1,18 @@
+ethercat (1:1.7.0~rc4-1) unstable; urgency=medium
+
+  * Fix SII corruption on ESCs with 4-word SII reads by fetching the full
+    14-byte SII register window, resolving mailbox errors (AL 0x0016) and
+    slaves stuck in INIT.
+  * Fix arm64 DKMS module builds by enabling CPU cycles only on x86, where
+    cpu_khz is available.
+  * Add CI job building kernel modules via DKMS on arm64 with packaged flags.
+  * Handle multiple NICs sharing a driver without overriding each other in
+    ethercatctl and default configuration.
+  * Add Linux 7.3 support for the native genet driver and handle XSK metadata
+    API changes on Linux 6.18 for igc and stmmac.
+
+ -- Luca Toniolo <toniolo.luca@gmail.com>  Mon, 28 Dec 2026 10:21:32 +0800
+
 ethercat (1:1.7.0~rc3-1) unstable; urgency=medium
 
   * Merge current EtherLab stable-1.7, including FoE output handling,

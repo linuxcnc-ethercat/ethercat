@@ -167,12 +167,18 @@ int ec_fsm_slave_exec(
     datagram_used = fsm->state != ec_fsm_slave_state_idle &&
         fsm->state != ec_fsm_slave_state_ready;
 
-    if (datagram_used) {
+    if (!datagram_used) {
+        fsm->datagram = NULL;
+    } else if (datagram->state != EC_DATAGRAM_UNUSED) {
         datagram->device_index = fsm->slave->device_index;
         fsm->datagram = datagram;
-    } else {
+    } else if (fsm->datagram == datagram) {
         fsm->datagram = NULL;
     }
+    /* If the FSM marked the handed-out slot UNUSED, it did not own it
+     * (e.g. mailbox lock contention or a sub-FSM still awaiting a reply).
+     * Never point fsm->datagram at a slot other FSMs can grab next, and
+     * keep it NULL when no datagram of this FSM is in flight. */
 
     return datagram_used;
 }

@@ -1669,17 +1669,11 @@ void ec_master_exec_slave_fsms(
     unsigned int count = 0;
 
     list_for_each_entry_safe(fsm, next, &master->fsm_exec_list, list) {
-        if (!fsm->datagram) {
-            EC_MASTER_WARN(master, "Slave %u FSM has zero datagram."
-                    "This is a bug!\n", fsm->slave->ring_position);
-            list_del_init(&fsm->list);
-            master->fsm_exec_count--;
-            return;
-        }
-
-        if (fsm->datagram->state == EC_DATAGRAM_INIT ||
+        /* fsm->datagram is NULL when this FSM currently has no datagram
+         * in flight (e.g. waiting for a mailbox lock or scan backoff). */
+        if (fsm->datagram && (fsm->datagram->state == EC_DATAGRAM_INIT ||
                 fsm->datagram->state == EC_DATAGRAM_QUEUED ||
-                fsm->datagram->state == EC_DATAGRAM_SENT) {
+                fsm->datagram->state == EC_DATAGRAM_SENT)) {
             /* Previous datagram was not sent or received yet. Wait for
              * the next thread execution before touching any further
              * FSM in the list. Skipping this slave and re-using the
